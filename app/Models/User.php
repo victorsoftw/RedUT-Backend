@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\VerifyEmailNotification;
+use Laravel\Sanctum\HasApiTokens;
+use App\Models\UserActivity;
+use App\Models\UserSecurityLog;
+use App\Models\UserReport;
+use App\Models\UserProfile;
+use App\Models\UserSetting;
+use App\Models\Hobby;
+
+/**
+ * @property-read \App\Models\UserProfile $profile
+ * @property-read \App\Models\UserSetting $settings
+ * @property-read \Illuminate\Database\Eloquent\Collection|\App\Models\Hobby[] $hobbies
+ * @property-read \Illuminate\Database\Eloquent\Collection|\App\Models\UserActivity[] $activities
+ * @property-read \Illuminate\Database\Eloquent\Collection|\App\Models\UserSecurityLog[] $securityLogs
+ * @property-read \Illuminate\Database\Eloquent\Collection|\App\Models\UserReport[] $reports
+ */
+class User extends Authenticatable implements MustVerifyEmail
+{
+    /** @use HasFactory<\Database\Factories\UserFactory> */
+    use HasApiTokens, HasFactory, Notifiable;
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'nombre',
+        'apellidos',
+        'username',
+        'email',
+        'password',
+        'matricula',
+        'carrera_id',
+        'direccion_academica_id',
+        'rol_id',
+        'foto',
+        'estado',
+        'admin_verification_code',
+    ];
+                
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'admin_verification_code',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    public function sendEmailVerificationNotification()
+    {
+        $this->notify(new VerifyEmailNotification);
+    }
+
+     // Relación 1:1 -> perfil extendido
+    public function profile()
+    {
+        return $this->hasOne(UserProfile::class);
+    }
+
+    // Relación 1:1 -> settings
+    public function settings()
+    {
+        return $this->hasOne(UserSetting::class);
+    }
+
+    // Relación N:M -> hobbies (pivot user_hobbies)
+    public function hobbies()
+    {
+        return $this->belongsToMany(Hobby::class, 'user_hobbies');
+    }
+
+    // Relaciones con los nuevos modelos
+        public function activities()
+    {
+        return $this->hasMany(UserActivity::class);
+    }
+
+    // Relación con UserSecurityLog
+    public function securityLogs()
+    {
+        return $this->hasMany(UserSecurityLog::class);
+    }
+
+    // Relación con UserReport
+    public function reports()
+    {
+        return $this->hasMany(UserReport::class);
+    }
+
+    // Relación con UserDevice
+    public function devices()
+    {
+        return $this->hasMany(UserDevice::class);
+    
+    }
+
+    // Relación con UserTwoFactor
+    public function twoFactor()
+    {
+        return $this->hasOne(UserTwoFactor::class);
+    }   
+}
