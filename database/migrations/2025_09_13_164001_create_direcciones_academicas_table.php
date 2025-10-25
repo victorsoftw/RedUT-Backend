@@ -13,8 +13,12 @@ return new class extends Migration
     {
         Schema::create('direcciones_academicas', function (Blueprint $table) {
             $table->id();
-            $table->string('nombre')->unique(); // Tecnologías de la Información, Negocios...
+            $table->foreignId('universidad_id')->constrained('universidades')->cascadeOnDelete();
+            $table->string('nombre');
+            $table->string('codigo')->nullable(); // ej 'ti', 'negocios'
+            $table->unique(['universidad_id', 'nombre']);
             $table->timestamps();
+
         });
     }
 

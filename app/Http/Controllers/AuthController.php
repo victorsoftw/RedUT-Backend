@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Illuminate\Auth\Events\Registered;
+use App\Models\UserDevice;
 
 class AuthController extends Controller
 {
@@ -18,10 +19,11 @@ class AuthController extends Controller
      */
     public function register(Request $request)
     {
-        //posivble modificacion, quitar campo nombre al registrarse y extraer 
+        //posible modificación: quitar campo nombre al registrarse y extraer 
         //automaticamente del correo, al igual que la matricula o si es posible 
         //usar api de google para registro, pero obvio que el correo
-        //a escoger cumpla con el formato y despues pedir los demas campos
+        //a escoger cumpla con el formato y despues pedir los demas campos, el campo
+        //email ya habra sido llenado.
         $request->validate([
             'nombre' => 'required|string|max:255',
             'username' => 'required|string|max:50|unique:users,username',
@@ -30,6 +32,7 @@ class AuthController extends Controller
             'direccion_academica_id' => 'required|exists:direcciones_academicas,id',
             'carrera_id' => 'required|exists:carreras,id',
         ]);
+        
 
         $user = User::create([
             'nombre' => $request->nombre,
@@ -48,13 +51,33 @@ class AuthController extends Controller
     }
 
     /**
+     * Reenvía el correo de verificación para estudiantes al registrarse
+     */
+    public function resendVerificationEmailEstudiante(Request $request)
+    {
+        $user = $request->user();
+
+        if ($user->rol_id !== 2) { // Solo estudiantes
+            return response()->json(['message' => 'No autorizado.'], 403);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'El correo ya está verificado.'], 400);
+        }
+
+        $user->sendEmailVerificationNotification();
+
+        return response()->json(['message' => 'Correo de verificación reenviado.']);
+    }
+
+    /**
      * Iniciar sesión
      */
     public function login(Request $request)
     {
         $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
+            'email' => 'required|string|email',
+            'password' => 'required|string',
         ]);
 
         $user = User::where('email', $request->email)->first();
@@ -84,15 +107,78 @@ class AuthController extends Controller
                 'requires_admin_code' => true
             ], 200);
         }
-
-        // Generar token normal para usuarios no admin
+            // 🔒 Crear token Sanctum
         $token = $user->createToken('auth_token')->plainTextToken;
+        $accessToken = $user->tokens()->latest()->first(); // obtenemos el token recién creado
 
+        UserDevice::create([
+            'user_id' => $user->id,
+            'device_name' => $request->header('User-Agent'),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->header('User-Agent'),
+            'last_used_at' => now(),
+            'trusted' => false,
+            'token_id' => $accessToken->id, // vinculamos el token
+        ]);
+
+        // 📱 Obtener información del dispositivo
+        $userAgent = $request->header('User-Agent');
+        $ipAddress = $request->ip();
+
+        // 📋 Registrar o actualizar dispositivo
+        $device = UserDevice::updateOrCreate(
+        [
+            'user_id' => $user->id,
+            'user_agent' => $userAgent,
+            'ip_address' => $ipAddress,
+        ],
+        [
+            'trusted' => false,
+            'device_name' => $userAgent,
+            'last_used_at' => now(),
+        ]
+    );
+
+        // (Opcional) si el dispositivo no es confiable, puedes más adelante enviar aviso por correo
+        // Mail::to($user->email)->send(new NewDeviceAlert($device));
+
+        // Respuesta final
         return response()->json([
+            'message' => 'Inicio de sesión correcto',
             'access_token' => $token,
             'token_type' => 'Bearer',
             'user' => $user,
-        ]);
+            'device_registered' => $device,
+        ], 200);
+    }
+
+    /**
+     * Reenviar el correo con codigo de verificacion cuando se identifica que el admin intenta iniciar sesión
+     */
+    public function resendVerificationEmailAdmin(Request $request)
+    {
+        $user = $request->user();
+
+        if ($user->rol_id !== 1) { // Solo admin
+            return response()->json(['message' => 'No autorizado.'], 403);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'El correo ya está verificado.'], 400);
+        }
+
+        // Generar nuevo código
+        $verificationCode = Str::random(6);
+        $user->admin_verification_code = $verificationCode;
+        $user->save();
+
+        // Enviar código al correo
+        Mail::send('emails.admin_verification_code', ['code' => $verificationCode], function($message) use ($user) {
+            $message->to($user->email)
+                    ->subject('Código de verificación de administrador');
+        });
+
+        return response()->json(['message' => 'Código de verificación reenviado.']);
     }
 
     /**
@@ -102,7 +188,7 @@ class AuthController extends Controller
     {
         $request->validate([
             'email' => 'required|email',
-            'code' => 'required|string',
+            'code' => 'required|string|size:6',
         ]);
 
         $user = User::where('email', $request->email)->first();
@@ -127,6 +213,78 @@ class AuthController extends Controller
             'token_type' => 'Bearer',
             'user' => $user,
         ]);
+    }
+
+    /**
+     * Ólvide mi contraseña
+     */
+    public function forgotPassword(Request $request)
+    {
+        $request->validate(['email' => 'required|email']);
+
+        $user = User::where('email', $request->email)->first();
+        if (! $user) {
+            return response()->json(['message' => 'No se encontró un usuario con ese correo.'], 404);
+        }
+
+        // Generar token de restablecimiento
+        $token = Str::random(60);
+        // Aquí deberías guardar el token en una tabla de restablecimiento de contraseñas con expiración
+
+        // Enviar correo con el enlace de restablecimiento
+        $resetLink = url('/reset-password?token=' . $token . '&email=' . urlencode($user->email));
+        Mail::send('emails.password_reset', ['link' => $resetLink], function($message) use ($user) {
+            $message->to($user->email)
+                    ->subject('Restablecimiento de contraseña');
+        });
+
+        return response()->json(['message' => 'Se ha enviado un enlace de restablecimiento a tu correo.']);
+    }
+    /**
+     * Restablecer la contraseña
+     */
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string',
+            'password' => 'required|min:6|confirmed',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+        if (! $user) {
+            return response()->json(['message' => 'No se encontró un usuario con ese correo.'], 404);
+        }
+
+        // Aquí deberías verificar el token con la tabla de restablecimiento de contraseñas
+
+        // Si el token es válido, actualizar la contraseña
+        $user->password = Hash::make($request->password);
+        $user->save();
+
+        return response()->json(['message' => 'Contraseña restablecida con éxito.']);  
+    }
+
+    /**
+     * Cambiar contraseña (usuario autenticado)
+     */
+    public function changePassword(Request $request)
+    {
+        $request->validate([
+            'current_password' => 'required',
+            'new_password' => 'required|min:6|confirmed',
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($request->current_password, $user->password)) {
+            return response()->json(['message' => 'La contraseña actual es incorrecta.'], 401);
+        }
+
+        $user->password = Hash::make($request->new_password);
+        $user->save();
+
+        return response()->json(['message' => 'Contraseña cambiada con éxito.']);
     }
 
     /**

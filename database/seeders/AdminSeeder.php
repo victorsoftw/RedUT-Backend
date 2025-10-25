@@ -16,13 +16,14 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        $adminRole = Role::where('nombre', 'admin')->first();
+        $adminRole = Role::where('nombre', 'superadmin')->first();
 
         User::create([
             'nombre' => 'Victor',
             'username' => 'superadmin',
             'email' => 'bautistavictorsaul@gmail.com',
             'password' => Hash::make('1072messirve29'),
+            'universidad_id' => 1,
             'direccion_academica_id' => 3,
             'carrera_id' => 16,
             'rol_id' => $adminRole->id,

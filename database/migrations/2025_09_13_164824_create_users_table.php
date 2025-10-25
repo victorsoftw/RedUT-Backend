@@ -11,31 +11,48 @@ return new class extends Migration
      */
     public function up(): void
     {
+        
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('nombre');
             $table->string('apellidos')->nullable();
             $table->string('username')->unique();
+
+            // ejemplo de alumno ut de la costa: al05-023-0323@utdelacosta.edu.mx 
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+
+            // ejemplo: 05-023-0323, se extrae automaticamente cuando se verifica en por email
             $table->string('matricula')->nullable();
+
+            // Relaciones jerárquicas (mantén coherencia con eventos del modelo)
+            // FK hacia su universidad, carrera y direccion académica
+            $table->foreignId('universidad_id')->nullable()->constrained('universidades')->cascadeOnDelete();
             $table->foreignId('carrera_id')->constrained('carreras')->cascadeOnDelete();
             $table->foreignId('direccion_academica_id')->constrained('direcciones_academicas')->cascadeOnDelete();
             $table->foreignId('rol_id')->default(2)->constrained('roles'); // estudiante por defecto
+
             $table->string('foto')->nullable();
             $table->enum('estado', ['activo', 'inactivo', 'egresado', 'baja'])->default('activo');
             //activo para estudiantes normales, que actualmente estuidan y/o usan la red social
             //inactivo para estudiantes que desactivaron su cuenta y ya no usan la red social temporalmente
             //egresado para estudiantes que han terminado completamente su carrera y con las reglas
-            //de autenticación se calcula si ya egreso, por lo tanto cintaria como inacito o baja
-            //baja para cuando el estudiante deja de estudiar definitivamente
+            //de autenticación se calcula si ya egreso
+            //baja para cuando el estudiante deja de estudiar definitivamente asi que se elimina/deactiva 
+            //su cuenta o deja de usar la red social
+
             $table->string('admin_verification_code')->nullable();
             $table->rememberToken();
+            $table->softDeletes(); // permite desactivar/reactivar cuentas
             $table->timestamps();
+
+            // Índices útiles
+            $table->index(['matricula', 'username']);
+            $table->index(['universidad_id', 'direccion_academica_id', 'carrera_id']);
         });
     }
-
+        
     /**
      * Reverse the migrations.
      */

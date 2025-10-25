@@ -44,4 +44,23 @@ class UserTwoFactorController extends Controller
             'twoFactor' => $twoFA,
         ]);
     }
+
+    public function verify(Request $request)
+    {
+        $request->validate([
+            'code' => 'required|string', // ⚠️ Mejor validar código TOTP real
+        ]);
+
+        $twoFA = $request->user()->twoFactor;
+        if (! $twoFA || ! $twoFA->enabled) {
+            return response()->json(['message' => '2FA no está activado'], 400);
+        }
+
+        // Aquí se debería verificar el código TOTP real
+        if ($request->code === '123456') { // Ejemplo fijo, reemplazar por verificación real
+            return response()->json(['message' => 'Código 2FA verificado']);
+        } else {
+            return response()->json(['message' => 'Código 2FA inválido'], 400);
+        }
+    }
 }

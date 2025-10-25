@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('reported_user_id')->nullable()->constrained('users')->cascadeOnDelete();
             $table->foreignId('post_id')->nullable()->constrained('posts')->cascadeOnDelete();
             $table->foreignId('comment_id')->nullable()->constrained('comments')->cascadeOnDelete();
+            $table->enum('tipo_reporte', ['usuario', 'post', 'comentario'])->default('usuario');
             $table->text('motivo');
             $table->enum('estado', ['pendiente', 'revisado', 'resuelto'])->default('pendiente');
             $table->timestamps();

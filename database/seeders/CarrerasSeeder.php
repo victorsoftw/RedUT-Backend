@@ -6,61 +6,76 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\Carrera;
 use App\Models\DireccionAcademica;
+use App\Models\NivelEstudio;
 
 class CarrerasSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
+    
     public function run(): void
     {
-        // 1. Carreras para DIRECCION EN CIENCIAS AGROPECUARIAS
-        $agro = DireccionAcademica::where('nombre', 'DIRECCION EN CIENCIAS AGROPECUARIAS')->first();
+        $tsu = NivelEstudio::where('nombre', 'tsu')->first();
+        $ing = NivelEstudio::where('nombre', 'ingenieria')->first();
+        $lic = NivelEstudio::where('nombre', 'licenciatura')->first();
+
+        // Dirección: Ciencias Agropecuarias
+        $agro = DireccionAcademica::where('codigo', 'DICA')->first();
         $carrerasAgro = [
-            'TECNICO SUPERIOR UNIVERSITARIO EN AGROBIOTECNOLOGIA',
-            'INGENIERIA EN AGROBIOTECNOLOGIA',
-            'TECNICO SUPERIOR UNIVERSITARIO EN PROCESOS ALIMENTARIOS',
-            'INGENIERIA EN PROCESOS ALIMENTARIOS',
-            'TECNICO SUPERIOR UNIVERSITARIO EN ACUICULTURA',
-            'INGENIERIA EN ACUICULTURA'
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN AGROBIOTECNOLOGIA', 'codigo' => 'tsu_agro', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'INGENIERIA EN AGROBIOTECNOLOGIA', 'codigo' => 'ing_agrobio', 'nivel_estudio_id' => $ing->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN PROCESOS ALIMENTARIOS', 'codigo' => 'tsu_procesos', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'INGENIERIA EN PROCESOS ALIMENTARIOS', 'codigo' => 'ing_procesos', 'nivel_estudio_id' => $ing->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ACUICULTURA', 'codigo' => 'tsu_acuicultura', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'INGENIERIA EN ACUICULTURA', 'codigo' => 'ing_acuicultura', 'nivel_estudio_id' => $ing->id],
         ];
-        foreach ($carrerasAgro as $carrera) {
-            Carrera::firstOrCreate([
-                'nombre' => $carrera,
-                'direccion_academica_id' => $agro->id,
-            ]);
+            foreach ($carrerasAgro as $c) {
+            Carrera::firstOrCreate(
+                ['direccion_academica_id' => $agro->id, 'codigo' => $c['codigo']],
+                [
+                    'nombre' => $c['nombre'],
+                    'nivel_estudio_id' => $c['nivel_estudio_id'],
+                ]
+            );
         }
 
-        // 2. Carreras para DIRECCION DE NEGOCIOS
-        $negocios = DireccionAcademica::where('nombre', 'DIRECCION DE NEGOCIOS')->first();
-        $carrerasNegocios = [
-            'TECNICO SUPERIOR UNIVERSITARIO EN TURISMO',
-            'LICENCIATURA EN DESARROLLO TURISTICO SUSTENTABLE',
-            'TECNICO SUPERIOR UNIVERSITARIO EN ADMINISTRACION',
-            'LICENCIATURA EN GESTION DEL CAPITAL HUMANO',
-            'TECNICO SUPERIOR UNIVERSITARIO EN MERCADOTECNIA',
-            'LICENCIATURA EN INNOVACION DE NEGOCIOS Y MERCADOTECNIA',
-            'TECNICO SUPERIOR UNIVERSITARIO EN GASTRONOMIA',
-            'LICENCIATURA EN GASTRONOMIA'
+        // Dirección: Negocios
+        $neg = DireccionAcademica::where('codigo', 'DINE')->first();
+        $carrerasNeg = [
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN TURISMO', 'codigo' => 'tsu_turismo', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'LICENCIATURA EN DESARROLLO TURISTICO SUSTENTABLE', 'codigo' => 'lic_desarrollo_turistico', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ADMINISTRACION', 'codigo' => 'tsu_admin', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'LICENCIATURA EN GESTION DEL CAPITAL HUMANO', 'codigo' => 'lic_rrhh', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN MERCADOTECNIA', 'codigo' => 'tsu_mercadotecnia', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'LICENCIATURA EN INNOVACION DE NEGOCIOS Y MERCADOTECNIA', 'codigo' => 'lic_innovacion_mercado', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN GASTRONOMIA', 'codigo' => 'tsu_gastronomia', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'LICENCIATURA EN GASTRONOMIA', 'codigo' => 'lic_gastronomia', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN CONTADURIA', 'codigo' => 'tsu_contaduria', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'LICENCIATURA EN CONTADURIA', 'codigo' => 'lic_contaduria', 'nivel_estudio_id' => $lic->id],
         ];
-        foreach ($carrerasNegocios as $carrera) {
-            Carrera::firstOrCreate([
-                'nombre' => $carrera,
-                'direccion_academica_id' => $negocios->id,
-            ]);
+            foreach ($carrerasNeg as $c) {
+            Carrera::firstOrCreate(
+                ['direccion_academica_id' => $neg->id, 'codigo' => $c['codigo']],
+                [
+                    'nombre' => $c['nombre'],
+                    'nivel_estudio_id' => $c['nivel_estudio_id'],
+                ]
+            );
         }
 
-        // 3. Carreras para DIRECCION DE TECNOLOGIAS DE LA INFORMACION
-        $ti = DireccionAcademica::where('nombre', 'DIRECCION DE TECNOLOGIAS DE LA INFORMACION')->first();
-        $carrerasTI = [
-            'TSU EN TECNOLOGIAS DE LA INFORMACION AREA DESARROLLO DE SOFTWARE MULTIPLATAFORMA',
-            'INGENIERIA EN DESAROLLO Y GESTION DE SOFTWARE'
+        // Dirección: Tecnologías de la Información
+        $ti = DireccionAcademica::where('codigo', 'DITI')->first();
+
+        $carrerasTi = [
+            ['nombre' => 'TSU EN TECNOLOGIAS DE LA INFORMACION AREA DESARROLLO DE SOFTWARE MULTIPLATAFORMA', 'codigo' => 'tidsm', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'INGENIERIA EN DESARROLLO Y GESTION DE SOFTWARE', 'codigo' => 'idgs', 'nivel_estudio_id' => $ing->id],
         ];
-        foreach ($carrerasTI as $carrera) {
-            Carrera::firstOrCreate([
-                'nombre' => $carrera,
-                'direccion_academica_id' => $ti->id,
-            ]);
+            foreach ($carrerasTi as $c) {
+            Carrera::firstOrCreate(
+                ['direccion_academica_id' => $ti->id, 'codigo' => $c['codigo']],
+                [
+                    'nombre' => $c['nombre'],
+                    'nivel_estudio_id' => $c['nivel_estudio_id'],
+                ]
+            );
         }
     }
 }

@@ -15,8 +15,10 @@ return new class extends Migration
             $table->id();
             $table->foreignId('direccion_academica_id')->constrained('direcciones_academicas')->cascadeOnDelete();
             $table->string('nombre');
-            $table->string('prefijo_correo', 5)->nullable(); // ej: "05", "07"
-            $table->boolean('estado')->default(true);
+            $table->string('codigo')->nullable()->unique(); // ej 'tsu_tidsm'
+            $table->enum('estado', ['activo', 'eliminado', 'actualizado'])->default('activo');
+            $table->softDeletes();
+            $table->foreignId('nivel_estudio_id')->constrained('niveles_estudio')->cascadeOnDelete();
             $table->timestamps();
         });
     }

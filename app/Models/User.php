@@ -15,6 +15,12 @@ use App\Models\UserReport;
 use App\Models\UserProfile;
 use App\Models\UserSetting;
 use App\Models\Hobby;
+use App\Models\UserDevice;
+use App\Models\UserTwoFactor;
+use App\Models\Universidad;
+use App\Models\Carrera;
+use App\Models\DireccionAcademica;
+use App\Models\Rol;
 
 /**
  * @property-read \App\Models\UserProfile $profile
@@ -41,8 +47,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'password',
         'matricula',
-        'carrera_id',
+        'universidad_id',
         'direccion_academica_id',
+        'carrera_id',
         'rol_id',
         'foto',
         'estado',
@@ -76,6 +83,26 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendEmailVerificationNotification()
     {
         $this->notify(new VerifyEmailNotification);
+    }
+
+    public function universidad() 
+    { 
+        return $this->belongsTo(Universidad::class); 
+    }
+
+    public function direccionAcademica() 
+    { 
+        return $this->belongsTo(DireccionAcademica::class); 
+    }
+
+    public function carrera() 
+    { 
+        return $this->belongsTo(Carrera::class); 
+    }
+
+    public function rol() 
+    { 
+        return $this->belongsTo(Rol::class); 
     }
 
      // Relación 1:1 -> perfil extendido
@@ -125,5 +152,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function twoFactor()
     {
         return $this->hasOne(UserTwoFactor::class);
-    }   
+    }
+       
 }

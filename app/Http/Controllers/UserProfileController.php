@@ -79,7 +79,7 @@ class UserProfileController extends Controller
         return response()->json([
             'message' => 'Foto actualizada',
             'path' => $path,
-            'url' => $url,
+            'url' => asset('storage/' . $path),
         ], 200);
     }
 }

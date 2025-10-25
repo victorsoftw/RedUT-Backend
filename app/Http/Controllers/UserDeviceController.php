@@ -7,9 +7,18 @@ use App\Models\UserDevice;
 
 class UserDeviceController extends Controller
 {
+
     public function index(Request $request)
     {
-        return response()->json($request->user()->devices);
+        $devices = $request->user()->devices()
+            ->select('id', 'device_name', 'ip_address', 'last_used_at', 'trusted', 'created_at')
+            ->orderByDesc('last_used_at')
+            ->get();
+
+        return response()->json([
+            'count' => $devices->count(),
+            'devices' => $devices
+        ]);
     }
 
     public function store(Request $request)
@@ -38,7 +47,17 @@ class UserDeviceController extends Controller
     public function logoutDevice(Request $request, $id)
     {
         $device = UserDevice::where('user_id', $request->user()->id)->findOrFail($id);
+
+        // Revocar token exacto (si lo tienes guardado)
+        if ($device->token_id) {
+            $token = $request->user()->tokens()->find($device->token_id);
+            if ($token) {
+                $token->delete();
+            }
+        }
+
         $device->delete();
-        return response()->json(['message' => 'Dispositivo eliminado']);
+
+        return response()->json(['message' => 'Dispositivo cerrado y eliminado']);
     }
 }
