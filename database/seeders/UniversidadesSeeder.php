@@ -23,5 +23,6 @@ class UniversidadesSeeder extends Seeder
             'patron_matricula' => '/^al\d{2}-\d{3}-\d{4}$/i',
             'longitud_prefijo' => 4,
         ]);
+
     }
 }

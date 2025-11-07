@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use App\Models\Role;
+use App\Models\Rol;
 
 class RolesSeeder extends Seeder
 {
@@ -16,7 +16,7 @@ class RolesSeeder extends Seeder
          $roles = ['superadmin','admin', 'moderador', 'estudiante'];
 
         foreach ($roles as $rol) {
-            Role::firstOrCreate(['nombre' => $rol]);
+            Rol::firstOrCreate(['nombre' => $rol]);
         }
     }
 }

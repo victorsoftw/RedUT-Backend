@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use SebastianBergmann\CodeUnit\FunctionUnit;
+use App\Models\User;
 
 class UserTwoFactor extends Model
 {
@@ -11,4 +13,9 @@ class UserTwoFactor extends Model
         'secret',
         'enabled',
     ];
+
+     public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 }

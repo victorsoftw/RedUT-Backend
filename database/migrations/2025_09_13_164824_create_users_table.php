@@ -23,6 +23,9 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
 
+            // Para autenticación con Google
+            $table->string('google_id')->nullable();
+
             // ejemplo: 05-023-0323, se extrae automaticamente cuando se verifica en por email
             $table->string('matricula')->nullable();
 
@@ -32,6 +35,7 @@ return new class extends Migration
             $table->foreignId('carrera_id')->constrained('carreras')->cascadeOnDelete();
             $table->foreignId('direccion_academica_id')->constrained('direcciones_academicas')->cascadeOnDelete();
             $table->foreignId('rol_id')->default(2)->constrained('roles'); // estudiante por defecto
+            $table->year('anio_ingreso')->nullable();
 
             $table->string('foto')->nullable();
             $table->enum('estado', ['activo', 'inactivo', 'egresado', 'baja'])->default('activo');

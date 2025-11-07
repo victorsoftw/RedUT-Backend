@@ -6,7 +6,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
-use App\Models\Role;
+use App\Models\Rol;
 
 
 class AdminSeeder extends Seeder
@@ -16,7 +16,7 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        $adminRole = Role::where('nombre', 'superadmin')->first();
+        $adminRole = Rol::where('nombre', 'superadmin')->first();
 
         User::create([
             'nombre' => 'Victor',

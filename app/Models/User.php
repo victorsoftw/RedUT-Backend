@@ -54,6 +54,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'foto',
         'estado',
         'admin_verification_code',
+        'google_id',
     ];
                 
     /**
@@ -98,6 +99,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function carrera() 
     { 
         return $this->belongsTo(Carrera::class); 
+    }
+
+    public function carreraPrefijoMatricula() 
+    { 
+        return $this->belongsTo(CarreraPrefijoMatricula::class); 
     }
 
     public function rol() 

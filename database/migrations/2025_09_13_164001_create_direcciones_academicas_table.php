@@ -18,7 +18,6 @@ return new class extends Migration
             $table->string('codigo')->nullable(); // ej 'ti', 'negocios'
             $table->unique(['universidad_id', 'nombre']);
             $table->timestamps();
-
         });
     }
 

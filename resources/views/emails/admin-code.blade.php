@@ -9,7 +9,7 @@
     <table align="center" width="100%" style="max-width: 600px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); padding: 20px;">
         <tr>
             <td align="center" style="padding: 20px;">
-                <img src="https://th.bing.com/th/id/OIP.AWTp7GapuuJSHjvziv5iUwAAAA?w=197&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3" alt="RedUT" style="height: 60px; margin-bottom: 20px;">
+                <img src="{{ asset('images/UTC-aereo.webp') }}" alt="UTC Logo" style="height: 60px; margin-bottom: 20px;">
                 <h2 style="color: #333;">¡Acceso de Administrador!</h2>
                 <p style="color: #555; font-size: 16px; line-height: 1.5;">
                     Se ha detectado un intento de inicio de sesión en la sección de <strong>Administración de RedUT</strong>.

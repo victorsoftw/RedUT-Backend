@@ -7,48 +7,33 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Illuminate\Auth\Events\Registered;
 use App\Models\UserDevice;
+use App\Services\UserRegistrationService;
 
 class AuthController extends Controller
 {
     /**
      * Registrar un nuevo usuario
      */
-    public function register(Request $request)
-    {
-        //posible modificación: quitar campo nombre al registrarse y extraer 
-        //automaticamente del correo, al igual que la matricula o si es posible 
-        //usar api de google para registro, pero obvio que el correo
-        //a escoger cumpla con el formato y despues pedir los demas campos, el campo
-        //email ya habra sido llenado.
-        $request->validate([
-            'nombre' => 'required|string|max:255',
-            'username' => 'required|string|max:50|unique:users,username',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|min:6|confirmed',
-            'direccion_academica_id' => 'required|exists:direcciones_academicas,id',
-            'carrera_id' => 'required|exists:carreras,id',
-        ]);
-        
+    public function register(Request $request, UserRegistrationService $userRegistration)
+{
+    $request->validate([
+        'nombre' => 'required|string|max:255',
+        'email' => 'required|email|unique:users,email',
+        'password' => 'required|min:6|confirmed',
+    ]);
 
-        $user = User::create([
-            'nombre' => $request->nombre,
-            'username' => $request->username,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'rol_id' => 2, // estudiante por defecto
-            'direccion_academica_id' => $request->direccion_academica_id,
-            'carrera_id' => $request->carrera_id,
-        ]);
-
-        // Dispara evento para enviar email de verificación
+    try {
+        $user = $userRegistration->registerOrValidateUser($request->only(['nombre', 'email', 'password']));
         event(new Registered($user));
 
         return response()->json(['message' => 'Registro exitoso. Revisa tu correo para verificar tu cuenta.'], 201);
+    } catch (\Exception $e) {
+        return response()->json(['message' => $e->getMessage()], 422);
     }
+}
 
     /**
      * Reenvía el correo de verificación para estudiantes al registrarse

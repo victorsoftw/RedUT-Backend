@@ -7,6 +7,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\UserSettingController;
 use App\Http\Controllers\UserHobbyController;
@@ -19,6 +20,9 @@ use App\Models\User;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
+// Rutas de autenticación con Google
+Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle']);
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback']);
 
 // Ruta para verificar el correo electrónico
 Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) {
@@ -102,6 +106,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports', [UserReportController::class, 'store']);
     Route::get('/reports/{id}', [UserReportController::class, 'show']);
     Route::delete('/reports/{id}', [UserReportController::class, 'destroy']);
-
 });
 

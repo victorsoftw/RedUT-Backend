@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\create_prefijos_carreras_table;
+use App\Models\CarreraPrefijoMatricula;
 use Illuminate\Http\Request;
 
-class CreatePrefijosCarrerasTableController extends Controller
+class PrefijosCarrerasTableController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -34,7 +34,7 @@ class CreatePrefijosCarrerasTableController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(create_prefijos_carreras_table $create_prefijos_carreras_table)
+    public function show(CarreraPrefijoMatricula $CarreraPrefijoMatricula)
     {
         //
     }
@@ -42,7 +42,7 @@ class CreatePrefijosCarrerasTableController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(create_prefijos_carreras_table $create_prefijos_carreras_table)
+    public function edit(CarreraPrefijoMatricula $CarreraPrefijoMatricula)
     {
         //
     }
@@ -50,7 +50,7 @@ class CreatePrefijosCarrerasTableController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, create_prefijos_carreras_table $create_prefijos_carreras_table)
+    public function update(Request $request, CarreraPrefijoMatricula $CarreraPrefijoMatricula)
     {
         //
     }
@@ -58,7 +58,7 @@ class CreatePrefijosCarrerasTableController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(create_prefijos_carreras_table $create_prefijos_carreras_table)
+    public function destroy(CarreraPrefijoMatricula $CarreraPrefijoMatricula)
     {
         //
     }
