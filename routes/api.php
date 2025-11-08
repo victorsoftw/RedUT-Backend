@@ -24,6 +24,10 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle']);
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback']);
 
+Route::middleware('auth:sanctum')->get('/google/user', function (Request $request) {
+    return $request->user();   
+});
+
 // Ruta para verificar el correo electrónico
 Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) {
     // Validar firma del enlace (seguridad)
