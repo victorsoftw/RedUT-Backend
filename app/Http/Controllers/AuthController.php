@@ -3,14 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\UserDevice;
+use App\Services\UserRegistrationService;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Illuminate\Auth\Events\Registered;
-use App\Models\UserDevice;
-use App\Services\UserRegistrationService;
+use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -18,22 +18,29 @@ class AuthController extends Controller
      * Registrar un nuevo usuario
      */
     public function register(Request $request, UserRegistrationService $userRegistration)
-{
-    $request->validate([
-        'nombre' => 'required|string|max:255',
-        'email' => 'required|email|unique:users,email',
-        'password' => 'required|min:6|confirmed',
-    ]);
+    {
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|min:6|confirmed',
+        ]);
 
-    try {
-        $user = $userRegistration->registerOrValidateUser($request->only(['nombre', 'email', 'password']));
-        event(new Registered($user));
+        try {
+            $user = $userRegistration->registerOrValidateUser($request->only(['nombre', 'email', 'password']));
+            event(new Registered($user));
 
-        return response()->json(['message' => 'Registro exitoso. Revisa tu correo para verificar tu cuenta.'], 201);
-    } catch (\Exception $e) {
-        return response()->json(['message' => $e->getMessage()], 422);
+            return response()->json([
+                'message' => 'Registro exitoso. Revisa tu correo para verificar tu cuenta.',
+                'user' => [
+                    'id' => $user->id,
+                    'nombre' => $user->nombre,
+                    'email' => $user->email,
+                ]
+            ], 201);
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
-}
 
     /**
      * Reenvía el correo de verificación para estudiantes al registrarse
@@ -67,84 +74,120 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        if (!$user || !Hash::check($request->password, $user->password)) {
             return response()->json(['message' => 'Credenciales incorrectas.'], 401);
         }
 
-        if (! $user->hasVerifiedEmail()) {
-            return response()->json(['message' => 'Debes verificar tu correo antes de iniciar sesión.'], 403);
+        if (!$user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Debes verificar tu correo antes de iniciar sesión.',
+                'requires_verification' => true
+            ], 403);
         }
 
-        // Si es admin, generar código de verificación adicional
-        if ($user->rol_id === 1) {
-            $verificationCode = Str::random(6);
+        // Verificar si la cuenta está desactivada
+        if ($user->estado === 'inactivo') {
+            return response()->json([
+                'message' => 'Tu cuenta está desactivada. Contacta a soporte.',
+            ], 403);
+        }
+
+        // Si es admin o superadmin, generar código de verificación adicional
+        if (in_array($user->rol_id, [1, 2])) { // 1=superadmin, 2=admin (ajusta según tus IDs)
+            $verificationCode = strtoupper(Str::random(6));
             $user->admin_verification_code = $verificationCode;
             $user->save();
 
             // Enviar código al correo
-            Mail::send('emails.admin_verification_code', ['code' => $verificationCode], function($message) use ($user) {
-                $message->to($user->email)
+            try {
+                Mail::send('emails.admin_verification_code', ['code' => $verificationCode], function ($message) use ($user) {
+                    $message->to($user->email)
                         ->subject('Código de verificación de administrador');
-            });
+                });
+            } catch (\Exception $e) {
+                return response()->json([
+                    'message' => 'Error al enviar el código de verificación.',
+                    'error' => $e->getMessage()
+                ], 500);
+            }
 
             return response()->json([
                 'message' => 'Se ha enviado un código de verificación a tu correo.',
-                'requires_admin_code' => true
+                'requires_admin_code' => true,
+                'email' => $user->email
             ], 200);
         }
-            // 🔒 Crear token Sanctum
+
+        // 🔒 Crear token Sanctum para usuarios normales
         $token = $user->createToken('auth_token')->plainTextToken;
-        $accessToken = $user->tokens()->latest()->first(); // obtenemos el token recién creado
+        $accessToken = $user->tokens()->latest()->first();
 
-        UserDevice::create([
-            'user_id' => $user->id,
-            'device_name' => $request->header('User-Agent'),
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->header('User-Agent'),
-            'last_used_at' => now(),
-            'trusted' => false,
-            'token_id' => $accessToken->id, // vinculamos el token
-        ]);
-
-        // 📱 Obtener información del dispositivo
-        $userAgent = $request->header('User-Agent');
+        // Obtener información del dispositivo
+        $userAgent = $request->header('User-Agent') ?? 'Unknown';
         $ipAddress = $request->ip();
 
-        // 📋 Registrar o actualizar dispositivo
+        // Registrar dispositivo (sin duplicar)
         $device = UserDevice::updateOrCreate(
-        [
-            'user_id' => $user->id,
-            'user_agent' => $userAgent,
-            'ip_address' => $ipAddress,
-        ],
-        [
-            'trusted' => false,
-            'device_name' => $userAgent,
-            'last_used_at' => now(),
-        ]
-    );
+            [
+                'user_id' => $user->id,
+                'user_agent' => $userAgent,
+                'ip_address' => $ipAddress,
+            ],
+            [
+                'device_name' => $this->parseDeviceName($userAgent),
+                'last_used_at' => now(),
+                'trusted' => false,
+                'token_id' => $accessToken->id,
+            ]
+        );
 
-        // (Opcional) si el dispositivo no es confiable, puedes más adelante enviar aviso por correo
-        // Mail::to($user->email)->send(new NewDeviceAlert($device));
+        // CONSTRUIR FOTO COMPLETA
+        $fotoUrl = null;
+        if ($user->foto) {
+            // Si es URL de Google, devolverla tal cual
+            if (str_starts_with($user->foto, 'http')) {
+                $fotoUrl = $user->foto;
+            } else {
+                // Si es ruta local, construir URL completa
+                $fotoUrl = asset('storage/' . $user->foto);
+            }
+        }
 
         // Respuesta final
         return response()->json([
             'message' => 'Inicio de sesión correcto',
             'access_token' => $token,
             'token_type' => 'Bearer',
-            'user' => $user,
-            'device_registered' => $device,
+            'user' => [
+                'id' => $user->id,
+                'nombre' => $user->nombre,
+                'apellidos' => $user->apellidos,
+                'email' => $user->email,
+                'username' => $user->username,
+                'matricula' => $user->matricula,
+                'foto' => $fotoUrl, // URL COMPLETA
+                'genero' => $user->profile->genero ?? null, // AGREGAR GÉNERO
+                'rol_id' => $user->rol_id,
+                'estado' => $user->estado,
+                'carrera_id' => $user->carrera_id,
+                'universidad_id' => $user->universidad_id,
+                'direccion_academica_id' => $user->direccion_academica_id,
+                'carrera' => $user->carrera?->nombre,
+                'universidad' => $user->universidad?->nombre,
+                'direccion' => $user->direccionAcademica?->nombre,
+            ],
+            'device' => $device,
         ], 200);
     }
 
     /**
      * Reenviar el correo con codigo de verificacion cuando se identifica que el admin intenta iniciar sesión
      */
-    public function resendVerificationEmailAdmin(Request $request)
+    public function resendVerificationCodeAdmin(Request $request)
     {
         $user = $request->user();
 
-        if ($user->rol_id !== 1) { // Solo admin
+        if (!in_array($user->rol_id, [1, 2])) { // superadmin o admin
             return response()->json(['message' => 'No autorizado.'], 403);
         }
 
@@ -153,14 +196,14 @@ class AuthController extends Controller
         }
 
         // Generar nuevo código
-        $verificationCode = Str::random(6);
+        $verificationCode = strtoupper(Str::random(6));
         $user->admin_verification_code = $verificationCode;
         $user->save();
 
         // Enviar código al correo
-        Mail::send('emails.admin_verification_code', ['code' => $verificationCode], function($message) use ($user) {
+        Mail::send('emails.admin_verification_code', ['code' => $verificationCode], function ($message) use ($user) {
             $message->to($user->email)
-                    ->subject('Código de verificación de administrador');
+                ->subject('Código de verificación de administrador');
         });
 
         return response()->json(['message' => 'Código de verificación reenviado.']);
@@ -178,11 +221,11 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (! $user || $user->rol_id !== 1) {
+        if (!$user || !in_array($user->rol_id, [1, 2])) {
             return response()->json(['message' => 'Usuario no válido.'], 401);
         }
 
-        if ($user->admin_verification_code !== $request->code) {
+        if (strtoupper($user->admin_verification_code) !== strtoupper($request->code)) {
             return response()->json(['message' => 'Código incorrecto.'], 401);
         }
 
@@ -192,11 +235,35 @@ class AuthController extends Controller
 
         // Generar token final
         $token = $user->createToken('auth_token')->plainTextToken;
+        $accessToken = $user->tokens()->latest()->first();
+
+        // Registrar dispositivo
+        $userAgent = $request->header('User-Agent') ?? 'Unknown';
+        $ipAddress = $request->ip();
+
+        $device = UserDevice::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'user_agent' => $userAgent,
+                'ip_address' => $ipAddress,
+            ],
+            [
+                'device_name' => $this->parseDeviceName($userAgent),
+                'last_used_at' => now(),
+                'trusted' => true, // Admin devices are trusted
+                'token_id' => $accessToken->id,
+            ]
+        );
+
+        // Cargar relaciones
+        $user->load('universidad', 'carrera', 'direccionAcademica', 'rol');
 
         return response()->json([
+            'message' => 'Autenticación exitosa',
             'access_token' => $token,
             'token_type' => 'Bearer',
             'user' => $user,
+            'device' => $device,
         ]);
     }
 
@@ -208,23 +275,34 @@ class AuthController extends Controller
         $request->validate(['email' => 'required|email']);
 
         $user = User::where('email', $request->email)->first();
-        if (! $user) {
+        if (!$user) {
             return response()->json(['message' => 'No se encontró un usuario con ese correo.'], 404);
         }
 
         // Generar token de restablecimiento
         $token = Str::random(60);
-        // Aquí deberías guardar el token en una tabla de restablecimiento de contraseñas con expiración
+        
+        // Guardar token en la tabla password_reset_tokens
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $user->email],
+            [
+                'token' => Hash::make($token),
+                'created_at' => now()
+            ]
+        );
 
         // Enviar correo con el enlace de restablecimiento
-        $resetLink = url('/reset-password?token=' . $token . '&email=' . urlencode($user->email));
-        Mail::send('emails.password_reset', ['link' => $resetLink], function($message) use ($user) {
+        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
+        $resetLink = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($user->email);
+        
+        Mail::send('emails.password_reset', ['link' => $resetLink], function ($message) use ($user) {
             $message->to($user->email)
-                    ->subject('Restablecimiento de contraseña');
+                ->subject('Restablecimiento de contraseña');
         });
 
         return response()->json(['message' => 'Se ha enviado un enlace de restablecimiento a tu correo.']);
     }
+
     /**
      * Restablecer la contraseña
      */
@@ -237,17 +315,32 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $request->email)->first();
-        if (! $user) {
+        if (!$user) {
             return response()->json(['message' => 'No se encontró un usuario con ese correo.'], 404);
         }
 
-        // Aquí deberías verificar el token con la tabla de restablecimiento de contraseñas
+        // Verificar el token
+        $passwordReset = DB::table('password_reset_tokens')
+            ->where('email', $request->email)
+            ->first();
 
-        // Si el token es válido, actualizar la contraseña
+        if (!$passwordReset || !Hash::check($request->token, $passwordReset->token)) {
+            return response()->json(['message' => 'Token inválido o expirado.'], 400);
+        }
+
+        // Verificar que el token no tenga más de 1 hora
+        if (now()->diffInHours($passwordReset->created_at) > 1) {
+            return response()->json(['message' => 'El token ha expirado.'], 400);
+        }
+
+        // Actualizar la contraseña
         $user->password = Hash::make($request->password);
         $user->save();
 
-        return response()->json(['message' => 'Contraseña restablecida con éxito.']);  
+        // Eliminar el token usado
+        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
+        return response()->json(['message' => 'Contraseña restablecida con éxito.']);
     }
 
     /**
@@ -262,12 +355,15 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        if (! Hash::check($request->current_password, $user->password)) {
+        if (!Hash::check($request->current_password, $user->password)) {
             return response()->json(['message' => 'La contraseña actual es incorrecta.'], 401);
         }
 
         $user->password = Hash::make($request->new_password);
         $user->save();
+
+        // Opcional: Invalidar todos los tokens excepto el actual
+        // $user->tokens()->where('id', '!=', $request->user()->currentAccessToken()->id)->delete();
 
         return response()->json(['message' => 'Contraseña cambiada con éxito.']);
     }
@@ -277,49 +373,70 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
-        $request->user()->tokens()->delete();
-        return response()->json(['message' => 'Sesión cerrada']);
+        // Eliminar el token actual
+        $request->user()->currentAccessToken()->delete();
+        
+        return response()->json(['message' => 'Sesión cerrada correctamente']);
     }
 
     /**
-     * desactivar cuenta temporalmente(despues de 4 meses se elimina permanentemente)
+     * Desactivar cuenta temporalmente (después de 4 meses se elimina permanentemente)
      */
     public function deactivateAccount(Request $request)
     {
         $user = $request->user();
-        if (! $user->activo) {
+        
+        if ($user->estado === 'inactivo') {
             return response()->json(['message' => 'La cuenta ya está desactivada.'], 400);
         }
 
-        $user->activo = false;
-        $user->deactivated_at = now();
+        $user->estado = 'inactivo';
         $user->save();
 
-        $request->user()->tokens()->delete();
+        // Eliminar todos los tokens
+        $user->tokens()->delete();
 
-        return response()->json(['message' => 'Cuenta desactivada']);
+        return response()->json(['message' => 'Cuenta desactivada correctamente']);
     }
 
     /**
-     * reactivar cuenta si no han pasado mas de 4 meses
+     * Reactivar cuenta si no han pasado más de 4 meses
      */
     public function reactivateAccount(Request $request)
     {
-        $user = $request->user();
+        $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
 
-        if ($user->activo) {
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Credenciales incorrectas.'], 401);
+        }
+
+        if ($user->estado === 'activo') {
             return response()->json(['message' => 'La cuenta ya está activa.'], 400);
         }
 
-        if ($user->deactivated_at && now()->diffInMonths($user->deactivated_at) >= 4) {
+        // Verificar que no hayan pasado 4 meses (esta lógica depende de cómo guardes la fecha)
+        // Si usas deleted_at de soft deletes:
+        if ($user->deleted_at && now()->diffInMonths($user->deleted_at) >= 4) {
             return response()->json(['message' => 'No es posible reactivar la cuenta. Han pasado más de 4 meses.'], 403);
         }
 
-        $user->activo = true;
-        $user->deactivated_at = null;
+        $user->estado = 'activo';
+        $user->deleted_at = null;
         $user->save();
 
-        return response()->json(['message' => 'Cuenta reactivada']);
+        // Generar nuevo token
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Cuenta reactivada correctamente',
+            'access_token' => $token,
+            'user' => $user
+        ]);
     }
 
     /**
@@ -328,9 +445,28 @@ class AuthController extends Controller
     public function deleteAccount(Request $request)
     {
         $user = $request->user();
+        
+        // Eliminar todos los tokens
         $user->tokens()->delete();
-        $user->delete();
+        
+        // Soft delete o hard delete según prefieras
+        $user->delete(); // Esto hace soft delete si tienes SoftDeletes en el modelo
 
-        return response()->json(['message' => 'Cuenta eliminada']);
+        return response()->json(['message' => 'Cuenta eliminada permanentemente']);
+    }
+
+    /**
+     * Helper: Parsear nombre del dispositivo desde User-Agent
+     */
+    private function parseDeviceName($userAgent)
+    {
+        if (str_contains($userAgent, 'iPhone')) return 'iPhone';
+        if (str_contains($userAgent, 'iPad')) return 'iPad';
+        if (str_contains($userAgent, 'Android')) return 'Android';
+        if (str_contains($userAgent, 'Windows')) return 'Windows PC';
+        if (str_contains($userAgent, 'Mac')) return 'Mac';
+        if (str_contains($userAgent, 'Linux')) return 'Linux';
+        
+        return 'Dispositivo desconocido';
     }
 }

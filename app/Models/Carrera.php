@@ -9,7 +9,7 @@ class Carrera extends Model
 {
     use SoftDeletes;
     
-    protected $fillable = ['name', 'direccion_academica_id'];
+    protected $fillable = ['name', 'direccion_academica_id', 'nivel_estudio_id'];
     
     public function direccionAcademica()
     {
@@ -19,5 +19,10 @@ class Carrera extends Model
     public function users()
     {
         return $this->hasMany(User::class, 'carrera_id');
+    }
+
+    public function nivelEstudio()
+    {
+        return $this->belongsTo(NivelEstudio::class, 'nivel_estudio_id');
     }
 }

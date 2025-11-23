@@ -37,4 +37,10 @@ class UserHobbyController extends Controller
 
         return response()->json(['message' => 'Hobby eliminado'], 200);
     }
+    public function getAllHobbies()
+    {
+        $hobbies = \App\Models\Hobby::all();
+        return response()->json($hobbies, 200);
+    }
+    
 }

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <meta charset="UTF-8">
-    <title>Código de verificación de administrador</title>
+    <meta charset="utf-8">
+    <title>Código de Verificación</title>
 </head>
 <body>
-    <h1>Código de verificación</h1>
+    <h1>Código de Verificación de Administrador</h1>
     <p>Tu código de verificación es:</p>
     <h2>{{ $code }}</h2>
-    <p>Por seguridad, este código expira en 5 minutos.</p>
+    <p>Este código expirará en 10 minutos.</p>
 </body>
 </html>

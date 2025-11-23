@@ -12,5 +12,8 @@ class PostImage extends Model
         'image_url',
     ];
 
-
+    public function post()
+    {
+        return $this->belongsTo(Post::class);
+    }
 }

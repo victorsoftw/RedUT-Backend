@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use App\Models\User;
 use App\Models\ActividadExtracurricular;
 use App\Models\SentimentalStatus;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 class UserProfile extends Model
 {
@@ -22,7 +24,31 @@ class UserProfile extends Model
         'show_email',
         'show_phone',
         'show_birthday',
+        'show_bio',
+        'show_genero',
+        'show_ubicacion',
+        'show_website',
+        'show_sentimental',
+        'show_actividad',
+        'show_hobbies',
+        'show_username',
+        'foto_portada',
     ];
+
+    protected $casts = [
+    'birthday' => 'date',
+    'show_email' => 'boolean',
+    'show_phone' => 'boolean',
+    'show_birthday' => 'boolean',
+    'show_bio' => 'boolean',
+    'show_genero' => 'boolean',
+    'show_ubicacion' => 'boolean',
+    'show_website' => 'boolean',
+    'show_sentimental' => 'boolean',
+    'show_actividad' => 'boolean',
+    'show_hobbies' => 'boolean',
+    'show_username' => 'boolean',
+    ];  
 
     public function user()
     {
@@ -38,5 +64,8 @@ class UserProfile extends Model
     {
         return $this->belongsTo(SentimentalStatus::class, 'sentimental_status_id');
     }
+    public function getBirthdayAttribute($value)
+    {
+        return $value ? \Carbon\Carbon::parse($value)->format('Y-m-d') : null;
+    }
 }
-

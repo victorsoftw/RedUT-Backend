@@ -25,6 +25,14 @@ return new class extends Migration
             $table->boolean('show_email')->default(true);
             $table->boolean('show_phone')->default(false);
             $table->boolean('show_birthday')->default(false);
+            $table->boolean('show_bio')->default(true);
+            $table->boolean('show_genero')->default(true);
+            $table->boolean('show_ubicacion')->default(true);
+            $table->boolean('show_website')->default(true);
+            $table->boolean('show_actividad')->default(true);
+            $table->boolean('show_hobbies')->default(true);
+            $table->boolean('show_sentimental')->default(true);
+            $table->boolean('show_username')->default(true);
             $table->timestamps();
         });
     }

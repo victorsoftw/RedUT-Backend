@@ -34,7 +34,7 @@ return new class extends Migration
             $table->foreignId('universidad_id')->nullable()->constrained('universidades')->cascadeOnDelete();
             $table->foreignId('carrera_id')->constrained('carreras')->cascadeOnDelete();
             $table->foreignId('direccion_academica_id')->constrained('direcciones_academicas')->cascadeOnDelete();
-            $table->foreignId('rol_id')->default(2)->constrained('roles'); // estudiante por defecto
+            $table->foreignId('rol_id')->default(3)->constrained('roles'); // estudiante por defecto
             $table->year('anio_ingreso')->nullable();
 
             $table->string('foto')->nullable();

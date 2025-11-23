@@ -23,6 +23,9 @@ class DatabaseSeeder extends Seeder
             CarrerasSeeder::class,
             CarreraPrefijosMatriculaSeeder::class,
             AdminSeeder::class,
+            ExtracurricularesSeeder::class,
+            EstadoSentimentalSeeder::class,
+            HobbiesSeeder::class,
         ]);
     }
 }

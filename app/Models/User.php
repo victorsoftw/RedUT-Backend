@@ -159,5 +159,121 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasOne(UserTwoFactor::class);
     }
-       
+    
+    /**
+ * Posts del usuario
+ */
+public function posts()
+{
+    return $this->hasMany(Post::class);
+}
+
+/**
+ * Comentarios del usuario
+ */
+public function comments()
+{
+    return $this->hasMany(Comment::class);
+}
+
+/**
+ * Likes del usuario
+ */
+public function likes()
+{
+    return $this->hasMany(Like::class);
+}
+
+/**
+ * Reacciones del usuario
+ */
+public function reactions()
+{
+    return $this->hasMany(Reaction::class);
+}
+
+// ============================================
+// RELACIONES DE SEGUIR/SEGUIDORES
+// ============================================
+
+/**
+ * Usuarios que este usuario sigue
+ */
+public function following()
+{
+    return $this->belongsToMany(
+        User::class,
+        'followers',
+        'follower_id',
+        'followed_id'
+    )->withTimestamps();
+}
+
+/**
+ * Usuarios que siguen a este usuario
+ */
+public function followers()
+{
+    return $this->belongsToMany(
+        User::class,
+        'followers',
+        'followed_id',
+        'follower_id'
+    )->withTimestamps();
+}
+
+// ============================================
+// MÉTODOS DE AYUDA PARA SEGUIR
+// ============================================
+
+/**
+ * Verificar si sigue a un usuario
+ */
+public function isFollowing($userId)
+{
+    return $this->following()->where('followed_id', $userId)->exists();
+}
+
+/**
+ * Verificar si un usuario lo sigue
+ */
+public function isFollowedBy($userId)
+{
+    return $this->followers()->where('follower_id', $userId)->exists();
+}
+
+/**
+ * Seguir a un usuario
+ */
+public function follow($userId)
+{
+    if (!$this->isFollowing($userId) && $this->id !== $userId) {
+        return $this->following()->attach($userId);
+    }
+    return false;
+}
+
+/**
+ * Dejar de seguir a un usuario
+ */
+public function unfollow($userId)
+{
+    return $this->following()->detach($userId);
+}
+
+/**
+ * Contar seguidos
+ */
+public function followingCount()
+{
+    return $this->following()->count();
+}
+
+/**
+ * Contar seguidores
+ */
+public function followersCount()
+{
+    return $this->followers()->count();
+}
 }

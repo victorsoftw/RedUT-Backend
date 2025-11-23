@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\Universidad;
 use App\Models\Carrera;
@@ -17,27 +16,37 @@ class CarreraPrefijosMatriculaSeeder extends Seeder
     {
         $ut = Universidad::where('codigo', 'UTC')->firstOrFail();
 
-        // Relación de prefijos con la carrera base (sin importar el nivel)
+        /**
+         * Mapeo de prefijos a códigos EXACTOS de carreras TSU
+         * Siempre se asigna la carrera TSU base, el sistema calculará si debe ir a ingeniería
+         */
         $prefijos = [
-            'al01' => 'admin',
-            'al02' => 'agro',
-            'al03' => 'mercadotecnia',
-            'al04' => 'procesos',
-            'al05' => 'tidsm',
-            'al06' => 'acuicultura',
-            'al07' => 'turismo',
-            'al08' => 'gastronomia',
-            'al09' => 'contaduria',
+            'al01' => 'tsu_admin',              // Administración
+            'al02' => 'tsu_agro',               // Agrobiotecnología
+            'al03' => 'tsu_mercadotecnia',      // Mercadotecnia
+            'al04' => 'tsu_procesos',           // Procesos Alimentarios
+            'al05' => 'tidsm',                  // Tecnologías de la Información
+            'al06' => 'tsu_acuicultura',        // Acuicultura
+            'al07' => 'tsu_turismo',            // Turismo
+            'al08' => 'tsu_gastronomia',        // Gastronomía
+            'al09' => 'tsu_contaduria',         // Contaduría
         ];
 
         foreach ($prefijos as $prefijo => $codigoCarrera) {
-            $carrera = Carrera::where('codigo', 'like', "%{$codigoCarrera}%")->first();
+            // Buscar la carrera TSU con el código exacto
+            $carrera = Carrera::where('codigo', $codigoCarrera)->first();
+            
             if ($carrera) {
                 CarreraPrefijoMatricula::firstOrCreate([
                     'universidad_id' => $ut->id,
-                    'carrera_id' => $carrera->id,
                     'prefijo' => $prefijo,
+                ], [
+                    'carrera_id' => $carrera->id,
                 ]);
+                
+                echo "✅ Prefijo {$prefijo} → {$carrera->nombre}\n";
+            } else {
+                echo "❌ ERROR: No se encontró carrera con código '{$codigoCarrera}' para prefijo {$prefijo}\n";
             }
         }
     }
