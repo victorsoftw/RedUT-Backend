@@ -33,6 +33,9 @@ class UserProfileController extends Controller
             'direccionAcademica'
         ]);
 
+        // Contar posts del usuario
+        $postsCount = $user->posts()->count();
+
         return response()->json([
             'user' => [
                 'id' => $user->id,
@@ -55,9 +58,7 @@ class UserProfileController extends Controller
                 'genero' => $user->profile->genero,
                 'ubicacion' => $user->profile->ubicacion,
                 'website' => $user->profile->website,
-                'description' => $user->profile->description,
-                'foto_portada' => $user->profile->foto_portada ? asset('storage/' . $user->profile->foto_portada) : null,
-                'show_email' => $user->profile->show_email ?? true,
+                'description' => $user->profile->description,                'show_email' => $user->profile->show_email ?? true,
                 'show_phone' => $user->profile->show_phone ?? false,
                 'show_birthday' => $user->profile->show_birthday ?? true,
                 'show_bio' => $user->profile->show_bio ?? true,
@@ -67,7 +68,9 @@ class UserProfileController extends Controller
                 'show_sentimental' => $user->profile->show_sentimental ?? true,
                 'show_actividad' => $user->profile->show_actividad ?? true,
                 'show_hobbies' => $user->profile->show_hobbies ?? true,
+                'show_name' => $user->profile->show_name ?? true,
                 'show_username' => $user->profile->show_username ?? true,
+                'show_matricula' => $user->profile->show_matricula ?? true, // NUEVO
                 'sentimental_status_id' => $user->profile->sentimental_status_id,
                 'actividad_extracurricular_id' => $user->profile->actividad_extracurricular_id,
             ],
@@ -83,6 +86,11 @@ class UserProfileController extends Controller
                 'id' => $user->profile->actividadExtracurricular->id,
                 'nombre' => $user->profile->actividadExtracurricular->nombre,
             ] : null,
+            'stats' => [
+                'posts_count' => $postsCount,
+                'followers_count' => $user->followersCount(),
+                'following_count' => $user->followingCount(),
+            ],
         ], 200);
     }
 
@@ -90,165 +98,172 @@ class UserProfileController extends Controller
      * Actualizar perfil
      */
     public function update(Request $request)
-{
-    $request->validate([
-        'nombre' => 'sometimes|string|max:50',
-        'apellidos' => 'nullable|string|max:100',
-        'username' => 'sometimes|string|min:3|max:30|regex:/^[a-zA-Z0-9_-]+$/|unique:users,username,' . Auth::id(),
-        'telefono' => 'nullable|string|max:15',
-        'birthday' => 'nullable|date|before:today',
-        'genero' => 'nullable|in:masculino,femenino,otro,prefiero_no_decir',
-        'ubicacion' => 'nullable|string|max:100',
-        'website' => 'nullable|url|max:255',
-        'description' => 'nullable|string|max:500',
-        'sentimental_status_id' => 'nullable|exists:sentimental_statuses,id',
-        'actividad_extracurricular_id' => 'nullable|exists:actividades_extracurriculares,id',
-        // privacidad
-        'show_username' => 'sometimes|boolean',
-        'show_email' => 'sometimes|boolean',
-        'show_phone' => 'sometimes|boolean',
-        'show_birthday' => 'sometimes|boolean',
-        'show_bio' => 'sometimes|boolean',
-        'show_genero' => 'sometimes|boolean',
-        'show_ubicacion' => 'sometimes|boolean',
-        'show_website' => 'sometimes|boolean',
-        'show_sentimental' => 'sometimes|boolean',
-        'show_actividad' => 'sometimes|boolean',
-        'show_hobbies' => 'sometimes|boolean',
-    ]);
+    {
+        $request->validate([
+            'nombre' => 'required|string|max:50',
+            'apellidos' => 'nullable|string|max:100',
+            'username' => 'sometimes|string|min:3|max:30|regex:/^[a-zA-Z0-9_-]+$/|unique:users,username,' . Auth::id(),
+            'telefono' => 'nullable|string|max:15',
+            'birthday' => 'nullable|date|before:today',
+            'genero' => 'nullable|in:masculino,femenino,otro,prefiero_no_decir',
+            'ubicacion' => 'nullable|string|max:100',
+            'website' => 'nullable|url|max:255',
+            'description' => 'nullable|string|max:500',
+            'sentimental_status_id' => 'nullable|exists:sentimental_statuses,id',
+            'actividad_extracurricular_id' => 'nullable|exists:actividades_extracurriculares,id',
+            // privacidad
+            'show_name' => 'sometimes|boolean',
+            'show_username' => 'sometimes|boolean',
+            'show_matricula' => 'sometimes|boolean', // NUEVO
+            'show_email' => 'sometimes|boolean',
+            'show_phone' => 'sometimes|boolean',
+            'show_birthday' => 'sometimes|boolean',
+            'show_bio' => 'sometimes|boolean',
+            'show_genero' => 'sometimes|boolean',
+            'show_ubicacion' => 'sometimes|boolean',
+            'show_website' => 'sometimes|boolean',
+            'show_sentimental' => 'sometimes|boolean',
+            'show_actividad' => 'sometimes|boolean',
+            'show_hobbies' => 'sometimes|boolean',
+        ]);
 
-    /** @var \App\Models\User $user */
-    $user = Auth::user();
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
 
-    // Actualizar datos del usuario (nombre, apellidos, username)
-    $userUpdates = [];
-    
-    if ($request->has('nombre')) {
-        $userUpdates['nombre'] = $request->nombre;
-    }
-    
-    if ($request->has('apellidos')) {
-        $userUpdates['apellidos'] = $request->apellidos;
-    }
-    
-    if ($request->has('username')) {
-        $userUpdates['username'] = $request->username;
-    }
-    
-    if (!empty($userUpdates)) {
-        $user->update($userUpdates);
-    }
-
-    // Actualizar perfil
-    $profile = $user->profile ?? $user->profile()->create([]);
-    
-    $profileData = $request->only([
-        'telefono',
-        'birthday',
-        'genero',
-        'ubicacion',
-        'website',
-        'description',
-        'sentimental_status_id',
-        'actividad_extracurricular_id',
-    ]);
-
-    // IMPORTANTE: Convertir explícitamente booleanos de privacidad
-    $privacyFields = [
-        'show_username',
-        'show_email',
-        'show_phone',
-        'show_birthday',
-        'show_bio',
-        'show_genero',
-        'show_ubicacion',
-        'show_website',
-        'show_sentimental',
-        'show_actividad',
-        'show_hobbies',
-    ];
-
-    foreach ($privacyFields as $field) {
-        if ($request->has($field)) {
-            $profileData[$field] = filter_var($request->input($field), FILTER_VALIDATE_BOOLEAN);
+        // Actualizar datos del usuario (nombre, apellidos, username)
+        $userUpdates = [];
+        
+        if ($request->has('nombre')) {
+            $userUpdates['nombre'] = $request->nombre;
         }
-    }
+        
+        if ($request->has('apellidos')) {
+            $userUpdates['apellidos'] = $request->apellidos;
+        }
+        
+        if ($request->has('username')) {
+            $userUpdates['username'] = $request->username;
+        }
+        
+        if (!empty($userUpdates)) {
+            $user->update($userUpdates);
+        }
 
-    Log::info('📥 Datos de perfil a actualizar:', $profileData);
+        // Actualizar perfil
+        $profile = $user->profile ?? $user->profile()->create([]);
+        
+        $profileData = $request->only([
+            'telefono',
+            'birthday',
+            'genero',
+            'ubicacion',
+            'website',
+            'description',
+            'sentimental_status_id',
+            'actividad_extracurricular_id',
+        ]);
 
-    $profile->update($profileData);
+        // IMPORTANTE: Convertir explícitamente booleanos de privacidad
+        $privacyFields = [
+            'show_name', // CORRECCIÓN
+            'show_username',
+            'show_matricula', // NUEVO
+            'show_email',
+            'show_phone',
+            'show_birthday',
+            'show_bio',
+            'show_genero',
+            'show_ubicacion',
+            'show_website',
+            'show_sentimental',
+            'show_actividad',
+            'show_hobbies',
+        ];
 
-    Log::info('✅ Perfil actualizado:', $profile->fresh()->toArray());
-    Log::info('✅ Usuario actualizado:', $user->fresh()->only(['nombre', 'apellidos', 'username']));
+        foreach ($privacyFields as $field) {
+            if ($request->has($field)) {
+                $profileData[$field] = filter_var($request->input($field), FILTER_VALIDATE_BOOLEAN);
+            }
+        }
 
-    return response()->json([
-        'message' => 'Perfil actualizado exitosamente',
-        'profile' => $profile->fresh(),
-        'user' => $user->fresh(),
-    ], 200);
-}
+        Log::info('📥 Datos de perfil a actualizar:', $profileData);
 
-    /**
- * Actualizar foto de perfil
- */
-public function updateFoto(Request $request)
-{
-    $request->validate([
-        'foto' => 'required|image|mimes:jpg,jpeg,png,gif,webp|max:10240', // 10MB
-    ]);
+        $profile->update($profileData);
 
-    /** @var \App\Models\User $user */
-    $user = Auth::user();
-
-    // Eliminar foto anterior si existe Y NO es de Google
-    if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
-        Storage::disk('public')->delete($user->foto);
-    }
-
-    // Guardar nueva foto
-    $path = $request->file('foto')->store('fotos_perfil', 'public');
-    if (!$path) {
-        return response()->json(['message' => 'Error al subir la foto.'], 500);
-    }
-
-    $user->update(['foto' => $path]);
-
-    return response()->json([
-        'message' => 'Foto actualizada correctamente',
-        'path' => $path,
-        'url' => asset('storage/' . $path),
-    ], 200);
-}
-
-/**
- * Eliminar foto de perfil
- */
-public function deleteFoto()
-{
-    /** @var \App\Models\User $user */
-    $user = Auth::user();
-
-    // Solo eliminar si hay foto Y NO es de Google
-    if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
-        Storage::disk('public')->delete($user->foto);
-        $user->update(['foto' => null]);
+        Log::info('✅ Perfil actualizado:', $profile->fresh()->toArray());
+        Log::info('✅ Usuario actualizado:', $user->fresh()->only(['nombre', 'apellidos', 'username']));
 
         return response()->json([
-            'message' => 'Foto eliminada correctamente',
+            'message' => 'Perfil actualizado exitosamente',
+            'profile' => $profile->fresh(),
+            'user' => $user->fresh(),
+        ], 200);
+
+        $profile->update(['show_username' => true]); // FORZAR siempre visible
+
+    }
+
+    /**
+     * Actualizar foto de perfil
+     */
+    public function updateFoto(Request $request)
+    {
+        $request->validate([
+            'foto' => 'required|image|mimes:jpg,jpeg,png,gif,webp|max:10240', // 10MB
+        ]);
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        // Eliminar foto anterior si existe Y NO es de Google
+        if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
+            Storage::disk('public')->delete($user->foto);
+        }
+
+        // Guardar nueva foto
+        $path = $request->file('foto')->store('fotos_perfil', 'public');
+        if (!$path) {
+            return response()->json(['message' => 'Error al subir la foto.'], 500);
+        }
+
+        $user->update(['foto' => $path]);
+
+        return response()->json([
+            'message' => 'Foto actualizada correctamente',
+            'path' => $path,
+            'url' => asset('storage/' . $path),
         ], 200);
     }
 
-    if (!$user->foto) {
+    /**
+     * Eliminar foto de perfil
+     */
+    public function deleteFoto()
+    {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        // Solo eliminar si hay foto Y NO es de Google
+        if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
+            Storage::disk('public')->delete($user->foto);
+            $user->update(['foto' => null]);
+
+            return response()->json([
+                'message' => 'Foto eliminada correctamente',
+            ], 200);
+        }
+
+        if (!$user->foto) {
+            return response()->json([
+                'message' => 'No hay foto para eliminar',
+            ], 400);
+        }
+
+        // Si es foto de Google, no se puede eliminar desde aquí
         return response()->json([
-            'message' => 'No hay foto para eliminar',
+            'message' => 'No se puede eliminar foto de Google OAuth',
         ], 400);
     }
-
-    // Si es foto de Google, no se puede eliminar desde aquí
-    return response()->json([
-        'message' => 'No se puede eliminar foto de Google OAuth',
-    ], 400);
-}
 
     /**
      * Actualizar foto de portada
@@ -284,90 +299,91 @@ public function deleteFoto()
      * Obtener perfil de otro usuario por username
      */
     public function showByUsername($username)
-{
-    /** @var \App\Models\User $currentUser */
-    $currentUser = Auth::user();
-    
-    $user = User::where('username', $username)
-        ->where('estado', 'activo')
-        ->where('rol_id', 3) // AGREGAR: Solo estudiantes
-        ->with([
-            'profile.actividadExtracurricular',
-            'profile.sentimentalStatus',
-            'carrera',
-            'universidad',
-            'direccionAcademica',
-            'hobbies',
-        ])
-        ->firstOrFail();
-
-    // Contar posts del usuario
-    $postsCount = $user->posts()->count();
-
-    return response()->json([
-        'user' => [
-            'id' => $user->id,
-            'nombre' => $user->nombre,
-            'apellidos' => $user->apellidos,
-            'username' => $user->username,
-            'matricula' => $user->matricula, // SIEMPRE VISIBLE
-            'email' => $user->profile && $user->profile->show_email ? $user->email : null,
-            'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
-            'carrera' => $user->carrera->nombre ?? 'Sin carrera',
-            'universidad' => $user->universidad->nombre ?? 'Sin universidad',
-            'direccion' => $user->direccionAcademica->nombre ?? 'Sin dirección académica',
-            'anio_ingreso' => $user->anio_ingreso,
-        ],
-        'profile' => [
-            'birthday' => $user->profile && $user->profile->show_birthday ? $user->profile->birthday : null,
-            'description' => $user->profile && $user->profile->show_bio ? $user->profile->description : null,
-            'telefono' => $user->profile && $user->profile->show_phone ? $user->profile->telefono : null,
-            'genero' => $user->profile && $user->profile->show_genero ? $user->profile->genero : null,
-            'ubicacion' => $user->profile && $user->profile->show_ubicacion ? $user->profile->ubicacion : null,
-            'website' => $user->profile && $user->profile->show_website ? $user->profile->website : null,
-            'foto_portada' => $user->profile->foto_portada ? asset('storage/' . $user->profile->foto_portada) : null,
-            'sentimental_status' => $user->profile && $user->profile->show_sentimental && $user->profile->sentimentalStatus 
-                ? [
-                    'id' => $user->profile->sentimentalStatus->id,
-                    'status' => $user->profile->sentimentalStatus->status,
-                ]
-                : null,
-            'actividad_extracurricular' => $user->profile && $user->profile->show_actividad && $user->profile->actividadExtracurricular 
-                ? [
-                    'id' => $user->profile->actividadExtracurricular->id,
-                    'nombre' => $user->profile->actividadExtracurricular->nombre,
-                ]
-                : null,
-            
-            // AGREGAR CAMPOS DE PRIVACIDAD (para que el frontend sepa qué mostrar)
-            'show_username' => $user->profile ? (bool)$user->profile->show_username : true,
-            'show_email' => $user->profile ? (bool)$user->profile->show_email : true,
-            'show_phone' => $user->profile ? (bool)$user->profile->show_phone : false,
-            'show_birthday' => $user->profile ? (bool)$user->profile->show_birthday : true,
-            'show_bio' => $user->profile ? (bool)$user->profile->show_bio : true,
-            'show_genero' => $user->profile ? (bool)$user->profile->show_genero : true,
-            'show_ubicacion' => $user->profile ? (bool)$user->profile->show_ubicacion : true,
-            'show_website' => $user->profile ? (bool)$user->profile->show_website : true,
-            'show_sentimental' => $user->profile ? (bool)$user->profile->show_sentimental : true,
-            'show_actividad' => $user->profile ? (bool)$user->profile->show_actividad : true,
-            'show_hobbies' => $user->profile ? (bool)$user->profile->show_hobbies : true,
-        ],
-        'hobbies' => $user->profile && $user->profile->show_hobbies 
-            ? $user->hobbies->map(fn($h) => [
-                'id' => $h->id,
-                'nombre' => $h->nombre,
+    {
+        /** @var \App\Models\User $currentUser */
+        $currentUser = Auth::user();
+        
+        $user = User::where('username', $username)
+            ->where('estado', 'activo')
+            ->where('rol_id', 3) // Solo estudiantes
+            ->with([
+                'profile.actividadExtracurricular',
+                'profile.sentimentalStatus',
+                'carrera',
+                'universidad',
+                'direccionAcademica',
+                'hobbies',
             ])
-            : [],
-        'stats' => [
-            'posts_count' => $postsCount,
-            'followers_count' => $user->followersCount(),
-            'following_count' => $user->followingCount(),
-        ],
-        'relationship' => [
-            'is_following' => $currentUser->isFollowing($user->id),
-            'follows_me' => $currentUser->isFollowedBy($user->id),
-            'is_me' => $currentUser->id === $user->id,
-        ],
-    ], 200);
-}
+            ->firstOrFail();
+
+        // Contar posts del usuario
+        $postsCount = $user->posts()->count();
+
+        return response()->json([
+            'user' => [
+                'id' => $user->id,
+                'nombre' => $user->nombre,
+                'apellidos' => $user->apellidos,
+                'username' => $user->profile && $user->profile->show_username ? $user->username : null, // PRIVACIDAD USERNAME
+                'matricula' => $user->profile && $user->profile->show_matricula ? $user->matricula : null, // PRIVACIDAD MATRÍCULA
+                'email' => $user->profile && $user->profile->show_email ? $user->email : null,
+                'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                'carrera' => $user->carrera->nombre ?? 'Sin carrera',
+                'universidad' => $user->universidad->nombre ?? 'Sin universidad',
+                'direccion' => $user->direccionAcademica->nombre ?? 'Sin dirección académica',
+            ],
+            'profile' => [
+                'birthday' => $user->profile && $user->profile->show_birthday ? $user->profile->birthday : null,
+                'description' => $user->profile && $user->profile->show_bio ? $user->profile->description : null,
+                'telefono' => $user->profile && $user->profile->show_phone ? $user->profile->telefono : null,
+                'genero' => $user->profile && $user->profile->show_genero ? $user->profile->genero : null,
+                'ubicacion' => $user->profile && $user->profile->show_ubicacion ? $user->profile->ubicacion : null,
+                'website' => $user->profile && $user->profile->show_website ? $user->profile->website : null,
+                'foto_portada' => $user->profile->foto_portada ? asset('storage/' . $user->profile->foto_portada) : null,
+                'sentimental_status' => $user->profile && $user->profile->show_sentimental && $user->profile->sentimentalStatus 
+                    ? [
+                        'id' => $user->profile->sentimentalStatus->id,
+                        'status' => $user->profile->sentimentalStatus->status,
+                    ]
+                    : null,
+                'actividad_extracurricular' => $user->profile && $user->profile->show_actividad && $user->profile->actividadExtracurricular 
+                    ? [
+                        'id' => $user->profile->actividadExtracurricular->id,
+                        'nombre' => $user->profile->actividadExtracurricular->nombre,
+                    ]
+                    : null,
+                
+                // Campos de privacidad (para que el frontend sepa qué mostrar)
+                'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
+                'show_username' => $user->profile ? (bool)$user->profile->show_username : true,
+                'show_matricula' => $user->profile ? (bool)$user->profile->show_matricula : true, // NUEVO
+                'show_email' => $user->profile ? (bool)$user->profile->show_email : true,
+                'show_phone' => $user->profile ? (bool)$user->profile->show_phone : false,
+                'show_birthday' => $user->profile ? (bool)$user->profile->show_birthday : true,
+                'show_bio' => $user->profile ? (bool)$user->profile->show_bio : true,
+                'show_genero' => $user->profile ? (bool)$user->profile->show_genero : true,
+                'show_ubicacion' => $user->profile ? (bool)$user->profile->show_ubicacion : true,
+                'show_website' => $user->profile ? (bool)$user->profile->show_website : true,
+                'show_sentimental' => $user->profile ? (bool)$user->profile->show_sentimental : true,
+                'show_actividad' => $user->profile ? (bool)$user->profile->show_actividad : true,
+                'show_hobbies' => $user->profile ? (bool)$user->profile->show_hobbies : true,
+            ],
+            'hobbies' => $user->profile && $user->profile->show_hobbies 
+                ? $user->hobbies->map(fn($h) => [
+                    'id' => $h->id,
+                    'nombre' => $h->nombre,
+                ])
+                : [],
+            'stats' => [
+                'posts_count' => $postsCount,
+                'followers_count' => $user->followersCount(),
+                'following_count' => $user->followingCount(),
+            ],
+            'relationship' => [
+                'is_following' => $currentUser->isFollowing($user->id),
+                'follows_me' => $currentUser->isFollowedBy($user->id),
+                'is_me' => $currentUser->id === $user->id,
+            ],
+        ], 200);
+    }
 }

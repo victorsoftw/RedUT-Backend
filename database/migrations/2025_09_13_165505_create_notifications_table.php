@@ -17,6 +17,10 @@ return new class extends Migration
             $table->string('tipo'); // new_follower, new_comment, like_post...
             $table->text('mensaje');
             $table->boolean('leida')->default(false);
+            
+            $table->string('related_type')->nullable(); // 'post', 'comment', 'user', etc.
+            $table->unsignedBigInteger('related_id')->nullable(); // ID del recurso
+            $table->json('data')->nullable(); // Datos extra (ej: nombre del usuario)
             $table->timestamps();
         });
     }

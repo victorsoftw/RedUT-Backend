@@ -3,357 +3,355 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
-use App\Models\Hashtag;
+use App\Models\PostImage;
+use App\Models\Like;
+use App\Models\Reaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use App\Models\User;
 
 class PostController extends Controller
 {
-    /**
-     * Obtener feed de posts
-     * Filtros: todos, amigos, mi_carrera
-     */
     public function index(Request $request)
     {
         $user = Auth::user();
-        $filter = $request->query('filter', 'todos'); // todos, amigos, mi_carrera
-
-        $query = Post::withAllRelations()->recent();
-
-        switch ($filter) {
-            case 'amigos':
-                // Posts de usuarios que sigo
-                $query->fromFollowing($user->id);
-                break;
-            
-            case 'mi_carrera':
-                // Posts de mi carrera
-                $query->fromSameCareer($user->carrera_id);
-                break;
-            
-            case 'todos':
-            default:
-                // Todos los posts (ya está configurado)
-                break;
+        
+        if ($user->rol_id !== 3) {
+            return response()->json(['data' => [], 'current_page' => 1, 'last_page' => 1, 'total' => 0], 200);
         }
 
-        $posts = $query->paginate(10);
+        $filter = $request->input('filter', 'todos');
+        $perPage = $request->input('per_page', 10);
 
-        // Agregar información adicional para cada post
-        $posts->getCollection()->transform(function ($post) use ($user) {
+        $query = Post::with(['user.carrera', 'images'])
+            ->withCount('likes')
+            ->whereHas('user', fn($q) => $q->where('rol_id', 3)->where('estado', 'activo'));
+
+        if ($filter === 'siguiendo') {
+            $followingIds = DB::table('followers')->where('follower_id', $user->id)->pluck('followed_id')->toArray();
+            if (empty($followingIds)) {
+                return response()->json(['data' => [], 'current_page' => 1, 'last_page' => 1, 'total' => 0], 200);
+            }
+            $query->whereIn('user_id', $followingIds);
+        } elseif ($filter === 'mi_carrera') {
+            $query->whereHas('user', fn($q) => $q->where('carrera_id', $user->carrera_id));
+        }
+
+        $posts = $query->orderBy('created_at', 'desc')->paginate($perPage);
+
+        $postIds = $posts->pluck('id');
+        
+        $userLikes = Like::where('user_id', $user->id)->whereIn('post_id', $postIds)->pluck('post_id')->toArray();
+        $userReactions = Reaction::where('user_id', $user->id)->whereIn('post_id', $postIds)->get()->keyBy('post_id');
+        
+        $commentsCount = DB::table('comments')
+            ->select('post_id', DB::raw('COUNT(*) as total'))
+            ->whereIn('post_id', $postIds)
+            ->groupBy('post_id')
+            ->pluck('total', 'post_id');
+            
+        $repliesCount = DB::table('comment_replies')
+            ->select('comments.post_id', DB::raw('COUNT(*) as total'))
+            ->join('comments', 'comment_replies.comment_id', '=', 'comments.id')
+            ->whereIn('comments.post_id', $postIds)
+            ->groupBy('comments.post_id')
+            ->pluck('total', 'post_id');
+        
+        $reactionStats = DB::table('reactions')
+            ->select('post_id', 'emoji', DB::raw('COUNT(*) as count'))
+            ->whereIn('post_id', $postIds)
+            ->groupBy('post_id', 'emoji')
+            ->get()
+            ->groupBy('post_id');
+
+        $baseUrl = config('app.url');
+
+        $posts->getCollection()->transform(function($post) use ($user, $userLikes, $userReactions, $commentsCount, $repliesCount, $reactionStats, $baseUrl) {
+            $totalComments = ($commentsCount[$post->id] ?? 0) + ($repliesCount[$post->id] ?? 0);
+            
+            $reactions = [];
+            $reactionsTotal = 0;
+            if (isset($reactionStats[$post->id])) {
+                foreach ($reactionStats[$post->id] as $stat) {
+                    $reactions[$stat->emoji] = $stat->count;
+                    $reactionsTotal += $stat->count;
+                }
+            }
+            
+            return [
+                'id' => $post->id,
+                'texto' => $post->texto,
+                'created_at' => $post->created_at->diffForHumans(),
+                'created_at_full' => $post->created_at->format('d/m/Y H:i'),
+                'likes_count' => $post->likes_count,
+                'comments_count' => $totalComments,
+                'user_liked' => in_array($post->id, $userLikes),
+                'user_reaction' => $userReactions[$post->id]->emoji ?? null,
+                'reactions' => $reactions,
+                'reactions_total' => $reactionsTotal,
+                'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
+                    'id' => $i->id,
+                    'url' => $baseUrl . '/storage/' . $i->imagen_url
+                ])->values()->toArray(),
+                'author' => [
+                    'id' => $post->user->id,
+                    'nombre' => $post->user->nombre,
+                    'apellidos' => $post->user->apellidos ?? '',
+                    'username' => $post->user->username,
+                    'foto' => $post->user->foto ? $baseUrl . '/storage/' . $post->user->foto : null,
+                    'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                    'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
+                ],
+                'can_edit' => $post->user_id === $user->id,
+                'can_delete' => $post->user_id === $user->id,
+            ];
+        });
+
+        return response()->json($posts, 200);
+    }
+
+    public function store(Request $request)
+    {
+        $user = Auth::user();
+        if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+
+        $request->validate([
+            'texto' => 'required|string|max:220',
+            'imagenes' => 'nullable|array|max:4',
+            'imagenes.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:10240',
+        ]);
+
+        DB::beginTransaction();
+        
+        try {
+            $post = Post::create([
+                'user_id' => $user->id,
+                'texto' => $request->texto,
+                'tiene_video' => false,
+            ]);
+
+            if ($request->hasFile('imagenes')) {
+                foreach ($request->file('imagenes') as $imagen) {
+                    $path = $imagen->store('posts', 'public');
+                    if ($path) {
+                        PostImage::create(['post_id' => $post->id, 'imagen_url' => $path]);
+                    }
+                }
+            }
+
+            DB::commit();
+
+            $post->load(['user.carrera', 'images']);
+            $baseUrl = config('app.url');
+
+            return response()->json([
+                'message' => 'Publicación creada',
+                'post' => [
+                    'id' => $post->id,
+                    'texto' => $post->texto,
+                    'created_at' => $post->created_at->diffForHumans(),
+                    'created_at_full' => $post->created_at->format('d/m/Y H:i'),
+                    'likes_count' => 0,
+                    'comments_count' => 0,
+                    'user_liked' => false,
+                    'user_reaction' => null,
+                    'reactions' => [],
+                    'reactions_total' => 0,
+                    'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
+                        'id' => $i->id,
+                        'url' => $baseUrl . '/storage/' . $i->imagen_url
+                    ])->values()->toArray(),
+                    'author' => [
+                        'id' => $user->id,
+                        'nombre' => $user->nombre,
+                        'apellidos' => $user->apellidos ?? '',
+                        'username' => $user->username,
+                        'foto' => $user->foto ? $baseUrl . '/storage/' . $user->foto : null,
+                        'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                        'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
+                    ],
+                    'can_edit' => true,
+                    'can_delete' => true,
+                ]
+            ], 201);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error', 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function destroy($id)
+    {
+        $post = Post::findOrFail($id);
+        if ($post->user_id !== Auth::id()) return response()->json(['message' => 'No autorizado'], 403);
+        
+        foreach ($post->images as $img) {
+            if ($img->imagen_url) Storage::disk('public')->delete($img->imagen_url);
+        }
+        
+        $post->delete();
+        return response()->json(['message' => 'Eliminado'], 200);
+    }
+
+    public function toggleLike($id)
+    {
+        $user = Auth::user();
+        if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+
+        $post = Post::findOrFail($id);
+        $like = Like::where('post_id', $id)->where('user_id', $user->id)->first();
+
+        if ($like) {
+            $like->delete();
+            Reaction::where('post_id', $id)->where('user_id', $user->id)->delete();
+            return response()->json(['liked' => false, 'likes_count' => $post->likes()->count()]);
+        }
+
+        DB::table('likes')->insert([
+            'post_id' => $id,
+            'user_id' => $user->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json(['liked' => true, 'likes_count' => $post->likes()->count() + 1]);
+    }
+
+    public function react(Request $request, $id)
+{
+    $user = Auth::user();
+    if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+
+    $request->validate(['emoji' => 'required|string|in:👍,❤️,😂,😮,😢,😡']);
+
+    Log::info('🎭 React', ['user' => $user->id, 'post' => $id, 'emoji' => $request->emoji]);
+    
+    // Eliminar reacción y like anteriores
+    Reaction::where('post_id', $id)->where('user_id', $user->id)->delete();
+    Like::where('post_id', $id)->where('user_id', $user->id)->delete();
+    
+    // Crear nueva reacción
+    Reaction::create([
+        'post_id' => $id,
+        'user_id' => $user->id,
+        'emoji' => $request->emoji
+    ]);
+
+    // Obtener estadísticas actualizadas
+    $reactionStats = DB::table('reactions')
+        ->select('emoji', DB::raw('COUNT(*) as count'))
+        ->where('post_id', $id)
+        ->groupBy('emoji')
+        ->get();
+    
+    $reactions = [];
+    $reactionsTotal = 0;
+    foreach ($reactionStats as $stat) {
+        $reactions[$stat->emoji] = $stat->count;
+        $reactionsTotal += $stat->count;
+    }
+
+    Log::info('Reacción creada', ['stats' => $reactions]);
+
+    return response()->json([
+        'message' => 'Reacción agregada',
+        'emoji' => $request->emoji,
+        'reactions' => $reactions,
+        'reactions_total' => $reactionsTotal
+    ]);
+}
+
+    public function removeReaction($id)
+    {
+        Reaction::where('post_id', $id)->where('user_id', Auth::id())->delete();
+        return response()->json(['message' => 'Reacción eliminada']);
+    }
+
+     public function getUserPosts($userId)
+    {
+        /** @var \App\Models\User $currentUser */
+        $currentUser = Auth::user();
+
+        // Validar que el usuario existe y es estudiante activo
+        $user = User::where('id', $userId)
+            ->where('estado', 'activo')
+            ->where('rol_id', 3) // Solo estudiantes
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'message' => 'Usuario no encontrado',
+                'posts' => []
+            ], 404);
+        }
+
+        // Obtener posts del usuario
+        $posts = Post::where('user_id', $userId)
+            ->withAllRelations()
+            ->recent()
+            ->get();
+
+        // Formatear posts - USAR 'author' en vez de 'user'
+        $formattedPosts = $posts->map(function ($post) use ($currentUser) {
+            // Procesar reacciones agrupadas por emoji
+            $reactionsByEmoji = $post->reactions()
+                ->selectRaw('emoji, COUNT(*) as count')
+                ->groupBy('emoji')
+                ->get()
+                ->mapWithKeys(fn($r) => [$r->emoji => $r->count]);
+
+            // Reacción del usuario actual
+            $userReaction = $post->reactions()
+                ->where('user_id', $currentUser->id)
+                ->first();
+
             return [
                 'id' => $post->id,
                 'texto' => $post->texto,
                 'tiene_video' => $post->tiene_video,
                 'created_at' => $post->created_at->diffForHumans(),
-                'user' => [
+                
+                // ✅ CAMBIO: usar 'author' para consistencia con feed
+                'author' => [
                     'id' => $post->user->id,
                     'nombre' => $post->user->nombre,
+                    'apellidos' => $post->user->apellidos,
                     'username' => $post->user->username,
                     'foto' => $post->user->foto ? asset('storage/' . $post->user->foto) : null,
                     'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                    'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
                 ],
-                'images' => $post->images->map(function ($image) {
-                    return [
-                        'id' => $image->id,
-                        'url' => asset('storage/' . $image->imagen_url),
-                    ];
-                }),
-                'hashtags' => $post->hashtags->pluck('nombre'),
-                'likes_count' => $post->likesCount(),
-                'comments_count' => $post->commentsCount(),
-                'is_liked_by_me' => $post->isLikedBy($user->id),
-                'my_reaction' => $post->getUserReaction($user->id)?->emoji,
-                'comments' => $post->comments->take(3)->map(function ($comment) {
-                    return [
-                        'id' => $comment->id,
-                        'contenido' => $comment->contenido,
-                        'created_at' => $comment->created_at->diffForHumans(),
-                        'user' => [
-                            'id' => $comment->user->id,
-                            'nombre' => $comment->user->nombre,
-                            'username' => $comment->user->username,
-                            'foto' => $comment->user->foto ? asset('storage/' . $comment->user->foto) : null,
-                        ],
-                        'replies_count' => $comment->replies->count(),
-                    ];
-                }),
+                
+                'images' => $post->images->map(fn($img) => [
+                    'id' => $img->id,
+                    'url' => asset('storage/' . $img->imagen_url),
+                ]),
+                
+                'hashtags' => $post->hashtags->map(fn($tag) => [
+                    'id' => $tag->id,
+                    'nombre' => $tag->nombre,
+                ]),
+                
+                'likes_count' => $post->likes()->count(),
+                'is_liked' => $post->likes()->where('user_id', $currentUser->id)->exists(),
+                'comments_count' => $post->comments()->count(),
+                
+                // ✅ Reacciones con estructura correcta
+                'reactions' => $reactionsByEmoji->toArray(),
+                'reactions_total' => $reactionsByEmoji->sum(),
+                'user_reaction' => $userReaction ? $userReaction->emoji : null,
+                
+                // ✅ Permiso de eliminar
+                'can_delete' => $post->user_id === $currentUser->id,
             ];
         });
 
-        return response()->json($posts);
-    }
-
-    /**
-     * Crear un nuevo post
-     */
-    public function store(Request $request)
-    {
-        $request->validate([
-            'texto' => 'required|string|max:220',
-            'imagenes.*' => 'nullable|image|mimes:jpg,jpeg,png,gif|max:5120', // 5MB
-            'tiene_video' => 'nullable|boolean',
-        ]);
-
-        $user = Auth::user();
-
-        try {
-            DB::beginTransaction();
-
-            // Crear el post
-            $post = Post::create([
-                'user_id' => $user->id,
-                'texto' => $request->texto,
-                'tiene_video' => $request->tiene_video ?? false,
-            ]);
-
-            // Subir imágenes (si hay)
-            if ($request->hasFile('imagenes')) {
-                foreach ($request->file('imagenes') as $imagen) {
-                    $path = $imagen->store('posts/' . $user->id, 'public');
-                    
-                    $post->images()->create([
-                        'imagen_url' => $path,
-                    ]);
-                }
-            }
-
-            // Extraer y guardar hashtags
-            $this->extractAndSaveHashtags($post, $request->texto);
-
-            DB::commit();
-
-            // Cargar relaciones
-            $post->load([
-                'user:id,nombre,username,foto,carrera_id',
-                'user.carrera:id,nombre',
-                'images',
-                'hashtags',
-            ]);
-
-            return response()->json([
-                'message' => 'Post creado exitosamente',
-                'post' => $this->formatPost($post, $user),
-            ], 201);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json([
-                'message' => 'Error al crear el post',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Obtener un post específico
-     */
-    public function show($id)
-    {
-        $user = Auth::user();
-        
-        $post = Post::withAllRelations()->findOrFail($id);
-
-        return response()->json($this->formatPost($post, $user));
-    }
-
-    /**
-     * Actualizar un post
-     */
-    public function update(Request $request, $id)
-    {
-        $request->validate([
-            'texto' => 'sometimes|required|string|max:220',
-        ]);
-
-        $user = Auth::user();
-        $post = Post::findOrFail($id);
-
-        // Verificar que el usuario sea el dueño
-        if ($post->user_id !== $user->id) {
-            return response()->json([
-                'message' => 'No tienes permiso para editar este post'
-            ], 403);
-        }
-
-        $post->update([
-            'texto' => $request->texto,
-        ]);
-
-        // Actualizar hashtags
-        $this->extractAndSaveHashtags($post, $request->texto);
-
         return response()->json([
-            'message' => 'Post actualizado',
-            'post' => $this->formatPost($post, $user),
-        ]);
-    }
-
-    /**
-     * Eliminar un post
-     */
-    public function destroy($id)
-    {
-        $user = Auth::user();
-        $post = Post::findOrFail($id);
-
-        // Verificar que el usuario sea el dueño
-        if ($post->user_id !== $user->id) {
-            return response()->json([
-                'message' => 'No tienes permiso para eliminar este post'
-            ], 403);
-        }
-
-        // Eliminar imágenes del storage
-        foreach ($post->images as $image) {
-            Storage::disk('public')->delete($image->imagen_url);
-        }
-
-        $post->delete();
-
-        return response()->json([
-            'message' => 'Post eliminado exitosamente'
-        ]);
-    }
-
-    /**
-     * Dar/quitar like a un post
-     */
-    public function toggleLike($id)
-    {
-        $user = Auth::user();
-        $post = Post::findOrFail($id);
-
-        $like = $post->likes()->where('user_id', $user->id)->first();
-
-        if ($like) {
-            // Ya le dio like, quitarlo
-            $like->delete();
-            $liked = false;
-        } else {
-            // No le ha dado like, agregarlo
-            $post->likes()->create([
-                'user_id' => $user->id,
-            ]);
-            $liked = true;
-        }
-
-        return response()->json([
-            'liked' => $liked,
-            'likes_count' => $post->likesCount(),
-        ]);
-    }
-
-    /**
-     * Agregar/cambiar reacción a un post
-     */
-    public function react(Request $request, $id)
-    {
-        $request->validate([
-            'emoji' => 'required|string|max:10',
-        ]);
-
-        $user = Auth::user();
-        $post = Post::findOrFail($id);
-
-        // Buscar si ya tiene una reacción
-        $reaction = $post->reactions()->where('user_id', $user->id)->first();
-
-        if ($reaction) {
-            // Actualizar reacción
-            $reaction->update(['emoji' => $request->emoji]);
-        } else {
-            // Crear nueva reacción
-            $post->reactions()->create([
-                'user_id' => $user->id,
-                'emoji' => $request->emoji,
-            ]);
-        }
-
-        return response()->json([
-            'message' => 'Reacción agregada',
-            'emoji' => $request->emoji,
-        ]);
-    }
-
-    /**
-     * Quitar reacción de un post
-     */
-    public function removeReaction($id)
-    {
-        $user = Auth::user();
-        $post = Post::findOrFail($id);
-
-        $post->reactions()->where('user_id', $user->id)->delete();
-
-        return response()->json([
-            'message' => 'Reacción eliminada',
-        ]);
-    }
-
-    // ============================================
-    // MÉTODOS PRIVADOS DE AYUDA
-    // ============================================
-
-    /**
-     * Extraer hashtags del texto y guardarlos
-     */
-    private function extractAndSaveHashtags(Post $post, string $texto)
-    {
-        // Buscar hashtags en el texto (#palabra)
-        preg_match_all('/#(\w+)/u', $texto, $matches);
-        
-        $hashtags = $matches[1] ?? [];
-        
-        if (empty($hashtags)) {
-            return;
-        }
-
-        $hashtagIds = [];
-        
-        foreach ($hashtags as $hashtagName) {
-            // Crear o encontrar el hashtag
-            $hashtag = Hashtag::firstOrCreate([
-                'nombre' => strtolower($hashtagName),
-            ]);
-            
-            $hashtagIds[] = $hashtag->id;
-        }
-
-        // Sincronizar hashtags con el post
-        $post->hashtags()->sync($hashtagIds);
-    }
-
-    /**
-     * Formatear post para la respuesta
-     */
-    private function formatPost(Post $post, $user)
-    {
-        return [
-            'id' => $post->id,
-            'texto' => $post->texto,
-            'tiene_video' => $post->tiene_video,
-            'created_at' => $post->created_at->diffForHumans(),
-            'user' => [
-                'id' => $post->user->id,
-                'nombre' => $post->user->nombre,
-                'username' => $post->user->username,
-                'foto' => $post->user->foto ? asset('storage/' . $post->user->foto) : null,
-                'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
-            ],
-            'images' => $post->images->map(function ($image) {
-                return [
-                    'id' => $image->id,
-                    'url' => asset('storage/' . $image->imagen_url),
-                ];
-            }),
-            'hashtags' => $post->hashtags->pluck('nombre'),
-            'likes_count' => $post->likesCount(),
-            'comments_count' => $post->commentsCount(),
-            'is_liked_by_me' => $post->isLikedBy($user->id),
-            'my_reaction' => $post->getUserReaction($user->id)?->emoji,
-        ];
+            'posts' => $formattedPosts,
+            'total' => $formattedPosts->count(),
+        ], 200);
     }
 }

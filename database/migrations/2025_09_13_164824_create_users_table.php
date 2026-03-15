@@ -30,12 +30,16 @@ return new class extends Migration
             $table->string('matricula')->nullable();
 
             // Relaciones jerárquicas (mantén coherencia con eventos del modelo)
-            // FK hacia su universidad, carrera y direccion académica
-            $table->foreignId('universidad_id')->nullable()->constrained('universidades')->cascadeOnDelete();
+            // FK hacia su carrera que ya esta ligada a su direccion académica
             $table->foreignId('carrera_id')->constrained('carreras')->cascadeOnDelete();
-            $table->foreignId('direccion_academica_id')->constrained('direcciones_academicas')->cascadeOnDelete();
             $table->foreignId('rol_id')->default(3)->constrained('roles'); // estudiante por defecto
             $table->year('anio_ingreso')->nullable();
+             // campos académicos necesarios
+            $table->date('fecha_ingreso')->nullable();
+            $table->date('fecha_graduacion_esperada')->nullable();
+            $table->integer('duracion_plan_meses')->nullable();
+            $table->enum('nivel_actual', ['TSU', 'Ingeniería', 'Licenciatura'])->default('TSU');
+
 
             $table->string('foto')->nullable();
             $table->enum('estado', ['activo', 'inactivo', 'egresado', 'baja'])->default('activo');
@@ -46,6 +50,9 @@ return new class extends Migration
             //baja para cuando el estudiante deja de estudiar definitivamente asi que se elimina/deactiva 
             //su cuenta o deja de usar la red social
 
+            $table->timestamp('last_seen_at')->nullable();
+            $table->boolean('is_online')->default(false);
+            
             $table->string('admin_verification_code')->nullable();
             $table->rememberToken();
             $table->softDeletes(); // permite desactivar/reactivar cuentas
@@ -53,7 +60,9 @@ return new class extends Migration
 
             // Índices útiles
             $table->index(['matricula', 'username']);
-            $table->index(['universidad_id', 'direccion_academica_id', 'carrera_id']);
+            $table->index('fecha_graduacion_esperada');
+            $table->index('email_verified_at');
+            $table->index('nivel_actual');
         });
     }
         

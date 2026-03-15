@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 class Hobby extends Model
 {
     use HasFactory;
-
+    protected $table = 'hobbies';
     protected $fillable = ['nombre'];
 
     public $timestamps = true;

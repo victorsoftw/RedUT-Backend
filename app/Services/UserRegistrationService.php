@@ -30,7 +30,7 @@ class UserRegistrationService
         'tsu_contaduria' => 'lic_contaduria',
         
         // DIRECCIÓN DE CIENCIAS AGROPECUARIAS
-        'tsu_agro' => 'ing_agrobio',
+        'tsu_agro' => 'ing_agro',
         'tsu_procesos' => 'ing_procesos',
         'tsu_acuicultura' => 'ing_acuicultura',
     ];

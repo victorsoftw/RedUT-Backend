@@ -20,11 +20,11 @@ class CarrerasSeeder extends Seeder
         // Dirección: Ciencias Agropecuarias
         $agro = DireccionAcademica::where('codigo', 'DICA')->first();
         $carrerasAgro = [
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN AGROBIOTECNOLOGIA', 'codigo' => 'tsu_agro', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN AGROBIOTECNOLOGIA', 'codigo' => 'agro', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'INGENIERIA EN AGROBIOTECNOLOGIA', 'codigo' => 'ing_agrobio', 'nivel_estudio_id' => $ing->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN PROCESOS ALIMENTARIOS', 'codigo' => 'tsu_procesos', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN PROCESOS ALIMENTARIOS', 'codigo' => 'procesos', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'INGENIERIA EN PROCESOS ALIMENTARIOS', 'codigo' => 'ing_procesos', 'nivel_estudio_id' => $ing->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ACUICULTURA', 'codigo' => 'tsu_acuicultura', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ACUICULTURA', 'codigo' => 'acuicultura', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'INGENIERIA EN ACUICULTURA', 'codigo' => 'ing_acuicultura', 'nivel_estudio_id' => $ing->id],
         ];
             foreach ($carrerasAgro as $c) {
@@ -40,15 +40,15 @@ class CarrerasSeeder extends Seeder
         // Dirección: Negocios
         $neg = DireccionAcademica::where('codigo', 'DINE')->first();
         $carrerasNeg = [
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN TURISMO', 'codigo' => 'tsu_turismo', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN TURISMO', 'codigo' => 'turismo', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'LICENCIATURA EN DESARROLLO TURISTICO SUSTENTABLE', 'codigo' => 'lic_desarrollo_turistico', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ADMINISTRACION', 'codigo' => 'tsu_admin', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ADMINISTRACION', 'codigo' => 'admin', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'LICENCIATURA EN GESTION DEL CAPITAL HUMANO', 'codigo' => 'lic_rrhh', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN MERCADOTECNIA', 'codigo' => 'tsu_mercadotecnia', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN MERCADOTECNIA', 'codigo' => 'mercadotecnia', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'LICENCIATURA EN INNOVACION DE NEGOCIOS Y MERCADOTECNIA', 'codigo' => 'lic_innovacion_mercado', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN GASTRONOMIA', 'codigo' => 'tsu_gastronomia', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN GASTRONOMIA', 'codigo' => 'gastronomia', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'LICENCIATURA EN GASTRONOMIA', 'codigo' => 'lic_gastronomia', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN CONTADURIA', 'codigo' => 'tsu_contaduria', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN CONTADURIA', 'codigo' => 'contaduria', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'LICENCIATURA EN CONTADURIA', 'codigo' => 'lic_contaduria', 'nivel_estudio_id' => $lic->id],
         ];
             foreach ($carrerasNeg as $c) {

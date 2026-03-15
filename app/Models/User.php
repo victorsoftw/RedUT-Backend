@@ -9,18 +9,15 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Notifications\VerifyEmailNotification;
 use Laravel\Sanctum\HasApiTokens;
-use App\Models\UserActivity;
-use App\Models\UserSecurityLog;
-use App\Models\UserReport;
 use App\Models\UserProfile;
 use App\Models\UserSetting;
 use App\Models\Hobby;
 use App\Models\UserDevice;
 use App\Models\UserTwoFactor;
-use App\Models\Universidad;
 use App\Models\Carrera;
-use App\Models\DireccionAcademica;
 use App\Models\Rol;
+use App\Models\BlockedUser;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property-read \App\Models\UserProfile $profile
@@ -47,14 +44,19 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'password',
         'matricula',
-        'universidad_id',
-        'direccion_academica_id',
+
         'carrera_id',
         'rol_id',
         'foto',
         'estado',
         'admin_verification_code',
         'google_id',
+
+        'anio_ingreso',
+        'fecha_ingreso',
+        'fecha_graduacion_esperada',
+        'duracion_plan_meses',
+        'nivel_actual',
     ];
                 
     /**
@@ -84,16 +86,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendEmailVerificationNotification()
     {
         $this->notify(new VerifyEmailNotification);
-    }
-
-    public function universidad() 
-    { 
-        return $this->belongsTo(Universidad::class); 
-    }
-
-    public function direccionAcademica() 
-    { 
-        return $this->belongsTo(DireccionAcademica::class); 
     }
 
     public function carrera() 
@@ -127,24 +119,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hobbies()
     {
         return $this->belongsToMany(Hobby::class, 'user_hobbies');
-    }
-
-    // Relaciones con los nuevos modelos
-        public function activities()
-    {
-        return $this->hasMany(UserActivity::class);
-    }
-
-    // Relación con UserSecurityLog
-    public function securityLogs()
-    {
-        return $this->hasMany(UserSecurityLog::class);
-    }
-
-    // Relación con UserReport
-    public function reports()
-    {
-        return $this->hasMany(UserReport::class);
     }
 
     // Relación con UserDevice
@@ -196,30 +170,24 @@ public function reactions()
 // RELACIONES DE SEGUIR/SEGUIDORES
 // ============================================
 
+// En app/Models/User.php
+
 /**
  * Usuarios que este usuario sigue
  */
 public function following()
 {
-    return $this->belongsToMany(
-        User::class,
-        'followers',
-        'follower_id',
-        'followed_id'
-    )->withTimestamps();
+    return $this->belongsToMany(User::class, 'followers', 'follower_id', 'followed_id')
+                ->withTimestamps();
 }
 
 /**
- * Usuarios que siguen a este usuario
+ * Usuarios que siguen a este usuario (seguidores)
  */
 public function followers()
 {
-    return $this->belongsToMany(
-        User::class,
-        'followers',
-        'followed_id',
-        'follower_id'
-    )->withTimestamps();
+    return $this->belongsToMany(User::class, 'followers', 'followed_id', 'follower_id')
+                ->withTimestamps();
 }
 
 // ============================================
@@ -276,4 +244,145 @@ public function followersCount()
 {
     return $this->followers()->count();
 }
+
+    /**
+     * Verificar si dos usuarios se siguen mutuamente (son amigos)
+     */
+    public function isFriendWith($userId): bool
+    {
+        // Verificar que yo lo sigo Y él me sigue
+        $iFollow = $this->isFollowing($userId);
+        $followsMe = $this->isFollowedBy($userId);
+        
+        return $iFollow && $followsMe;
+    }
+
+    /**
+     * Obtener todos los amigos (seguimiento mutuo)
+     */
+    public function friends()
+    {
+        // Usuarios que YO sigo
+        $following = $this->following()->pluck('users.id');
+        
+        // Usuarios que ME siguen
+        $followers = $this->followers()->pluck('users.id');
+        
+        // Intersección = amigos (seguimiento mutuo)
+        $friendIds = $following->intersect($followers);
+        
+        return User::whereIn('id', $friendIds)
+            ->where('estado', 'activo')
+            ->where('rol_id', 3);
+    }
+
+    /**
+     * Contar amigos
+     */
+    public function friendsCount(): int
+    {
+        $following = $this->following()->pluck('users.id');
+        $followers = $this->followers()->pluck('users.id');
+        
+        return $following->intersect($followers)->count();
+    }
+
+    /**
+     * Verificar si puede enviar mensaje a un usuario
+     */
+    public function canSendMessageTo($userId): bool
+    {
+        // Si son amigos, siempre puede
+        if ($this->isFriendWith($userId)) {
+            return true;
+        }
+        
+        // Si está bloqueado, no puede
+        if ($this->isBlockedBy($userId)) {
+            return false;
+        }
+        
+        // Verificar configuración de privacidad del receptor
+        $receiver = User::with('profile')->find($userId);
+        
+        // Si el receptor permite mensajes de todos
+        if ($receiver->profile && $receiver->profile->allow_messages_from_all) {
+            // Verificar límite de 2 mensajes si no son amigos
+            $messageCount = DB::table('messages')
+                ->where('sender_id', $this->id)
+                ->where('receiver_id', $userId)
+                ->count();
+            
+            // Si el receptor ha respondido, resetear límite
+            $hasReplied = DB::table('messages')
+                ->where('sender_id', $userId)
+                ->where('receiver_id', $this->id)
+                ->exists();
+            
+            if ($hasReplied) {
+                return true; // Si respondió, puede seguir enviando
+            }
+            
+            return $messageCount < 2; // Máximo 2 mensajes sin respuesta
+        }
+        
+        // Solo amigos pueden enviar mensajes
+        return false;
+    }
+
+    /**
+ * Bloquear a un usuario
+ */
+public function block($userId)
+{
+    // Eliminar seguimientos mutuos
+    $this->following()->detach($userId);
+    $this->followers()->detach($userId);
+    
+    // Crear bloqueo
+    BlockedUser::firstOrCreate([
+        'user_id' => $this->id,
+        'blocked_user_id' => $userId,
+    ]);
+    }
+
+    /**
+     * Desbloquear a un usuario
+     */
+    public function unblock($userId)
+    {
+        BlockedUser::where('user_id', $this->id)
+            ->where('blocked_user_id', $userId)
+            ->delete();
+    }
+
+    /**
+     * Verificar si bloqueé a un usuario
+     */
+    public function hasBlocked($userId): bool
+    {
+        return BlockedUser::where('user_id', $this->id)
+            ->where('blocked_user_id', $userId)
+            ->exists();
+    }
+
+    /**
+     * Verificar si fui bloqueado por un usuario
+     */
+    public function isBlockedBy($userId): bool
+    {
+        return BlockedUser::where('user_id', $userId)
+            ->where('blocked_user_id', $this->id)
+            ->exists();
+    }
+
+    /**
+     * Obtener lista de usuarios bloqueados
+     */
+    public function blockedUsers()
+    {
+        return $this->belongsToMany(User::class, 'blocked_users', 'user_id', 'blocked_user_id')
+            ->withTimestamps();
+    }
+
 }

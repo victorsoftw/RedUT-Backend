@@ -49,7 +49,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        if ($user->rol_id !== 2) { // Solo estudiantes
+        if ($user->rol_id !== 3) { // Solo estudiantes
             return response()->json(['message' => 'No autorizado.'], 403);
         }
 
@@ -63,7 +63,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Iniciar sesión
+     * Iniciar sesión CON REDIRECCIÓN POR ROL
      */
     public function login(Request $request)
     {
@@ -93,7 +93,7 @@ class AuthController extends Controller
         }
 
         // Si es admin o superadmin, generar código de verificación adicional
-        if (in_array($user->rol_id, [1, 2])) { // 1=superadmin, 2=admin (ajusta según tus IDs)
+        if (in_array($user->rol_id, [1, 2])) { // 1=superadmin, 2=admin
             $verificationCode = strtoupper(Str::random(6));
             $user->admin_verification_code = $verificationCode;
             $user->save();
@@ -118,7 +118,7 @@ class AuthController extends Controller
             ], 200);
         }
 
-        // 🔒 Crear token Sanctum para usuarios normales
+        // 🔒 Crear token Sanctum para usuarios normales (estudiantes)
         $token = $user->createToken('auth_token')->plainTextToken;
         $accessToken = $user->tokens()->latest()->first();
 
@@ -153,11 +153,17 @@ class AuthController extends Controller
             }
         }
 
+        // 🎯 DETERMINAR RUTA DE REDIRECCIÓN SEGÚN ROL
+        $redirectRoute = $this->getRedirectRouteByRole($user->rol_id);
+        $isAdmin = in_array($user->rol_id, [1, 2]);
+
         // Respuesta final
         return response()->json([
             'message' => 'Inicio de sesión correcto',
             'access_token' => $token,
             'token_type' => 'Bearer',
+            'redirect' => $redirectRoute, // 🎯 NUEVA PROPIEDAD
+            'is_admin' => $isAdmin, // 🎯 NUEVA PROPIEDAD
             'user' => [
                 'id' => $user->id,
                 'nombre' => $user->nombre,
@@ -165,8 +171,8 @@ class AuthController extends Controller
                 'email' => $user->email,
                 'username' => $user->username,
                 'matricula' => $user->matricula,
-                'foto' => $fotoUrl, // URL COMPLETA
-                'genero' => $user->profile->genero ?? null, // AGREGAR GÉNERO
+                'foto' => $fotoUrl,
+                'genero' => $user->profile->genero ?? null,
                 'rol_id' => $user->rol_id,
                 'estado' => $user->estado,
                 'carrera_id' => $user->carrera_id,
@@ -178,6 +184,19 @@ class AuthController extends Controller
             ],
             'device' => $device,
         ], 200);
+    }
+
+    /**
+     * 🎯 DETERMINAR RUTA DE REDIRECCIÓN SEGÚN ROL
+     */
+    private function getRedirectRouteByRole($rolId)
+    {
+        return match($rolId) {
+            1 => '/admin/dashboard',        // Superadmin
+            2 => '/admin/dashboard',        // Admin
+            3 => '/dashboard',              // Estudiante
+            default => '/dashboard',        // Fallback
+        };
     }
 
     /**
@@ -258,10 +277,15 @@ class AuthController extends Controller
         // Cargar relaciones
         $user->load('universidad', 'carrera', 'direccionAcademica', 'rol');
 
+        // 🎯 DETERMINAR RUTA DE REDIRECCIÓN
+        $redirectRoute = $this->getRedirectRouteByRole($user->rol_id);
+
         return response()->json([
             'message' => 'Autenticación exitosa',
             'access_token' => $token,
             'token_type' => 'Bearer',
+            'redirect' => $redirectRoute, // 🎯 NUEVA PROPIEDAD
+            'is_admin' => true, // 🎯 NUEVA PROPIEDAD
             'user' => $user,
             'device' => $device,
         ]);
@@ -362,9 +386,6 @@ class AuthController extends Controller
         $user->password = Hash::make($request->new_password);
         $user->save();
 
-        // Opcional: Invalidar todos los tokens excepto el actual
-        // $user->tokens()->where('id', '!=', $request->user()->currentAccessToken()->id)->delete();
-
         return response()->json(['message' => 'Contraseña cambiada con éxito.']);
     }
 
@@ -419,8 +440,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'La cuenta ya está activa.'], 400);
         }
 
-        // Verificar que no hayan pasado 4 meses (esta lógica depende de cómo guardes la fecha)
-        // Si usas deleted_at de soft deletes:
+        // Verificar que no hayan pasado 4 meses
         if ($user->deleted_at && now()->diffInMonths($user->deleted_at) >= 4) {
             return response()->json(['message' => 'No es posible reactivar la cuenta. Han pasado más de 4 meses.'], 403);
         }
@@ -450,7 +470,7 @@ class AuthController extends Controller
         $user->tokens()->delete();
         
         // Soft delete o hard delete según prefieras
-        $user->delete(); // Esto hace soft delete si tienes SoftDeletes en el modelo
+        $user->delete();
 
         return response()->json(['message' => 'Cuenta eliminada permanentemente']);
     }

@@ -32,7 +32,6 @@ class HobbiesSeeder extends Seeder
             ['nombre' => 'Pesca'],
             ['nombre' => 'Senderismo'],
             ['nombre' => 'Camping'],
-            ['nombre' => 'Astronomía'],
         ]);
     }
 }

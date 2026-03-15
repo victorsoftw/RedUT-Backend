@@ -4,21 +4,24 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Post extends Model
 {
     use HasFactory;
+    use SoftDeletes;
 
     protected $fillable = [
-        'user_id',
-        'texto',
-        'tiene_video',
+    'user_id',
+    'texto',
+    'video_url',
+    'video_duracion',
+    'video_tamano_mb',
     ];
 
     protected $casts = [
-        'tiene_video' => 'boolean',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
+        'video_duracion' => 'integer',
+        'video_tamano_mb' => 'decimal:2',
     ];
 
     // ============================================
@@ -39,6 +42,22 @@ class Post extends Model
     public function images()
     {
         return $this->hasMany(PostImage::class);
+    }
+
+    // MÉTODOS ÚTILES:
+    public function hasVideo()
+    {
+        return !is_null($this->video_url);
+    }
+
+    public function hasImages()
+    {
+        return $this->images()->count() > 0;
+    }
+
+    public function isTextOnly()
+    {
+        return !$this->hasVideo() && !$this->hasImages();
     }
 
     /**

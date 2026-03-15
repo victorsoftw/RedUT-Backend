@@ -7,30 +7,34 @@ use App\Models\Carrera;
 
 class UserObserver
 {
-    public function creating(User $user)
+    public function creating(User $user): void
     {
-        // Si el usuario seleccionó una carrera válida...
-        if ($user->carrera_id) {
-            $carrera = Carrera::with('direccionAcademica.universidad')->find($user->carrera_id);
-
-            if ($carrera) {
-                // Asegurar coherencia automática:
-                $user->direccion_academica_id = $carrera->direccion_academica_id;
-                $user->universidad_id = $carrera->direccionAcademica->universidad_id;
-            }
+        // ✅ YA NO necesitamos asignar direccion_academica_id ni universidad_id
+        // Se obtienen automáticamente vía relaciones Eloquent
+        
+        // Si necesitas hacer algo al crear usuario, hazlo aquí
+        // Por ejemplo, generar username si no existe:
+        if (!$user->username && $user->email) {
+            $user->username = $this->generateUsername($user->email);
         }
     }
 
-    public function updating(User $user)
+    /**
+     * Handle the User "updating" event.
+     */
+    public function updating(User $user): void
     {
-        // Misma lógica al actualizar carrera
-        if ($user->isDirty('carrera_id')) {
-            $carrera = Carrera::with('direccionAcademica.universidad')->find($user->carrera_id);
-
-            if ($carrera) {
-                $user->direccion_academica_id = $carrera->direccion_academica_id;
-                $user->universidad_id = $carrera->direccionAcademica->universidad_id;
-            }
-        }
+        // ✅ YA NO necesitamos actualizar direccion_academica_id ni universidad_id
+        // Se obtienen automáticamente vía relaciones Eloquent
+    }
+    
+    /**
+     * Generar username desde email
+     */
+    private function generateUsername(string $email): string
+    {
+        $username = explode('@', $email)[0];
+        return strtolower($username);
     }
 }
+

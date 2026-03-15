@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Models\Post;
+use App\Models\Hashtag;
+use App\Models\SearchHistory;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class SearchController extends Controller
+{
+    /**
+     * Buscar usuarios (RF-094, RF-095)
+     */
+    public function users(Request $request)
+    {
+        $query = $request->input('query', '');
+        $searchBy = $request->input('search_by', 'username'); // 'username' o 'matricula'
+
+        if (strlen($query) < 2) {
+            return response()->json(['users' => []], 200);
+        }
+
+        $users = User::where('rol_id', 3)
+            ->where('estado', 'activo')
+            ->where('id', '!=', Auth::id());
+
+        // RF-094: Buscar por username
+        if ($searchBy === 'username') {
+            $users->where(function($q) use ($query) {
+                $q->where('username', 'LIKE', "%{$query}%")
+                  ->orWhere('nombre', 'LIKE', "%{$query}%")
+                  ->orWhere('apellidos', 'LIKE', "%{$query}%");
+            });
+        }
+
+        // RF-095: Buscar por matrícula (con privacidad)
+        if ($searchBy === 'matricula') {
+            $users->where('matricula', 'LIKE', "%{$query}%")
+                ->whereHas('profile', function($q) {
+                    $q->where('show_matricula', true); // Solo si matrícula visible
+                });
+        }
+
+        $results = $users->limit(20)
+            ->get(['id', 'nombre', 'apellidos', 'username', 'matricula', 'foto']);
+
+        // Guardar en historial (RF-098)
+        SearchHistory::create([
+            'user_id' => Auth::id(),
+            'query' => $query,
+            'tipo' => 'usuario',
+        ]);
+
+        $baseUrl = config('app.url');
+        $formatted = $results->map(function($u) use ($baseUrl) {
+            return [
+                'id' => $u->id,
+                'nombre' => $u->nombre,
+                'apellidos' => $u->apellidos ?? '',
+                'username' => $u->username,
+                'matricula' => $u->matricula,
+                'foto' => $u->foto ? $baseUrl . '/storage/' . $u->foto : null,
+            ];
+        });
+
+        return response()->json(['users' => $formatted], 200);
+    }
+
+    /**
+     * Buscar publicaciones por texto (RF-096)
+     */
+    public function posts(Request $request)
+    {
+        $query = $request->input('query', '');
+
+        if (strlen($query) < 2) {
+            return response()->json(['posts' => []], 200);
+        }
+
+        $posts = Post::where('texto', 'LIKE', "%{$query}%")
+            ->with(['user:id,nombre,username,foto', 'images', 'reactions', 'comments'])
+            ->orderBy('created_at', 'desc')
+            ->limit(20)
+            ->get();
+
+        // Guardar en historial
+        SearchHistory::create([
+            'user_id' => Auth::id(),
+            'query' => $query,
+            'tipo' => 'publicacion',
+        ]);
+
+        return response()->json(['posts' => $posts], 200);
+    }
+
+    /**
+     * Buscar publicaciones por hashtag (RF-097)
+     */
+    public function hashtags(Request $request)
+    {
+        $hashtag = $request->input('hashtag', '');
+
+        if (strlen($hashtag) < 1) {
+            return response()->json(['posts' => []], 200);
+        }
+
+        // Buscar hashtag (sin #)
+        $hashtagModel = Hashtag::where('nombre', strtolower(str_replace('#', '', $hashtag)))
+            ->first();
+
+        if (!$hashtagModel) {
+            return response()->json(['posts' => []], 200);
+        }
+
+        $posts = $hashtagModel->posts()
+            ->with(['user:id,nombre,username,foto', 'images', 'reactions', 'comments'])
+            ->orderBy('created_at', 'desc')
+            ->limit(50)
+            ->get();
+
+        // Guardar en historial
+        SearchHistory::create([
+            'user_id' => Auth::id(),
+            'query' => $hashtag,
+            'tipo' => 'hashtag',
+        ]);
+
+        return response()->json(['posts' => $posts], 200);
+    }
+
+    /**
+     * Ver historial de búsquedas (RF-098)
+     */
+    public function history()
+    {
+        $history = SearchHistory::getRecent(Auth::id(), 20);
+
+        return response()->json(['history' => $history], 200);
+    }
+
+    /**
+     * Borrar historial de búsquedas (RF-099)
+     */
+    public function clearHistory()
+    {
+        SearchHistory::clearHistory(Auth::id());
+
+        return response()->json(['message' => 'Historial borrado'], 200);
+    }
+}

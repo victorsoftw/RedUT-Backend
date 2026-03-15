@@ -14,9 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
-            // ... otros middlewares existentes
+            'role' => \App\Http\Middleware\CheckRole::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'student' => \App\Http\Middleware\StudentOnly::class,
         ]);
+        
     })
     ->withMiddleware(function (Middleware $middleware): void {
         //

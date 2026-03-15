@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('posts', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-            $table->string('texto', 220);
+            $table->string('texto', 600)->nullable(); // Permitir NULL para publicaciones con puro texto, sin imagenes
             $table->boolean('tiene_video')->default(false);
             $table->timestamps();
         });

@@ -16,7 +16,15 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->date('birthday')->nullable();
             $table->text('description')->nullable();
-            $table->foreignId('sentimental_status_id')->nullable()->constrained('sentimental_statuses');
+            // AGREGAR ENUM
+            $table->enum('estado_sentimental', [
+                'solter@',
+                'en_relacion',
+                'casad@',
+                'divorciad@',
+                'viud@',
+                'es_complicado',
+                'prefiero_no_decir']);
             $table->foreignId('actividad_extracurricular_id')->nullable()->constrained('actividades_extracurriculares');
             $table->string('telefono')->nullable();
             $table->string('genero')->nullable(); // masculino, femenino, otro
@@ -32,7 +40,10 @@ return new class extends Migration
             $table->boolean('show_actividad')->default(true);
             $table->boolean('show_hobbies')->default(true);
             $table->boolean('show_sentimental')->default(true);
+            $table->boolean('show_name')->default(true);
             $table->boolean('show_username')->default(true);
+            $table->boolean('show_matricula')->default(true);
+            $table->boolean('allow_messages_from_all')->default(true);
             $table->timestamps();
         });
     }

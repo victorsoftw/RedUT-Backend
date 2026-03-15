@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Carrera extends Model
 {
     use SoftDeletes;
-    
+    protected $table = 'carreras';
     protected $fillable = ['name', 'direccion_academica_id', 'nivel_estudio_id'];
     
     public function direccionAcademica()

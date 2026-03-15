@@ -1,8 +1,6 @@
 <?php
 
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use App\Http\Controllers\AuthController;
@@ -20,6 +18,9 @@ use App\Http\Controllers\FollowerController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\SearchController;
+use App\Http\Controllers\ReportController;
 use App\Models\User;
 
 // Rutas de autenticación
@@ -80,20 +81,33 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
 // Rutas protegidas - requieren autenticación
 Route::middleware('auth:sanctum')->group(function () {
 
+     // TEST ROUTE
+    Route::get('/test/posts', [App\Http\Controllers\PostTestController::class, 'test']);
+
     // ============================================
     // USUARIO ACTUAL
     // ============================================
-    Route::get('/user', function (Request $request) {
+     Route::get('/user', function (Request $request) {
         $user = $request->user();
         $user->load('carrera', 'profile', 'settings');
         
         return response()->json([
             'id' => $user->id,
             'nombre' => $user->nombre,
+            'apellidos' => $user->apellidos,
             'username' => $user->username,
             'email' => $user->email,
+            'matricula' => $user->matricula,
             'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+            'genero' => $user->profile->genero ?? null,
+            'rol_id' => $user->rol_id, // ✅ AGREGADO
+            'estado' => $user->estado,
+            'carrera_id' => $user->carrera_id,
             'carrera' => $user->carrera->nombre ?? 'Sin carrera',
+            'universidad_id' => $user->universidad_id,
+            'universidad' => $user->universidad->nombre ?? 'Sin universidad',
+            'direccion_academica_id' => $user->direccion_academica_id,
+            'direccion' => $user->direccionAcademica->nombre ?? 'Sin dirección',
             'followers_count' => $user->followersCount(),
             'following_count' => $user->followingCount(),
             'profile' => $user->profile,
@@ -122,7 +136,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/perfil', [UserProfileController::class, 'show']);
     Route::put('/perfil', [UserProfileController::class, 'update']);
     Route::post('/perfil/foto', [UserProfileController::class, 'updateFoto']);
-    Route::post('/perfil/foto-portada', [UserProfileController::class, 'updateCoverPhoto']);
+    //Route::post('/perfil/foto-portada', [UserProfileController::class, 'updateCoverPhoto']);
     Route::get('/perfil/{username}', [UserProfileController::class, 'showByUsername']);
     Route::delete('/user/photo', [UserProfileController::class, 'deleteFoto']);
 
@@ -146,7 +160,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/posts/{id}', [PostController::class, 'show']); // Ver post específico
     Route::put('/posts/{id}', [PostController::class, 'update']); // Editar post
     Route::delete('/posts/{id}', [PostController::class, 'destroy']); // Eliminar post
-    
+    Route::get('/users/{userId}/posts', [PostController::class, 'getUserPosts']); // Posts de un usuario específico
+
     // Likes y reacciones en posts
     Route::post('/posts/{id}/like', [PostController::class, 'toggleLike']); // Dar/quitar like
     Route::post('/posts/{id}/react', [PostController::class, 'react']); // Agregar reacción (emoji)
@@ -160,11 +175,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/posts/{postId}/comments/{commentId}', [CommentController::class, 'update']); // Editar comentario
     Route::delete('/posts/{postId}/comments/{commentId}', [CommentController::class, 'destroy']); // Eliminar comentario
     Route::post('/posts/{postId}/comments/{commentId}/like', [CommentController::class, 'toggleLike']); // Like a comentario
+    Route::post('/comments/replies/{id}/like', [CommentController::class, 'toggleReplyLike']);
     
     // Respuestas a comentarios
     Route::post('/posts/{postId}/comments/{commentId}/replies', [CommentController::class, 'storeReply']); // Responder comentario
     Route::put('/posts/{postId}/comments/{commentId}/replies/{replyId}', [CommentController::class, 'updateReply']); // Editar respuesta
     Route::delete('/posts/{postId}/comments/{commentId}/replies/{replyId}', [CommentController::class, 'destroyReply']); // Eliminar respuesta
+
+    // ============================================
+    // SISTEMA DE MENSAJERÍA
+    Route::get('/conversations', [MessageController::class, 'conversations']);
+    Route::get('/conversations/user/{userId}', [MessageController::class, 'getOrCreateConversation']);
+    Route::get('/conversations/{conversationId}/messages', [MessageController::class, 'messages']);
+    Route::post('/conversations/{conversationId}/messages', [MessageController::class, 'send']);
+    Route::get('/messages/search', [MessageController::class, 'searchUsers']);
     
     // ============================================
     // SISTEMA DE SEGUIR
@@ -200,12 +224,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/security/twofactor/disable', [UserTwoFactorController::class, 'disable']); // desactivar 2FA
     Route::post('/security/twofactor/verify', [UserTwoFactorController::class, 'verify']); // verificar 2FA
 
+    // Busquedas
+    Route::get('/search/users', [SearchController::class, 'users']);
+    Route::get('/search/posts', [SearchController::class, 'posts']);
+    Route::get('/search/hashtags', [SearchController::class, 'hashtags']);
+    Route::get('/search/history', [SearchController::class, 'history']);
+    Route::delete('/search/history', [SearchController::class, 'clearHistory']);
+    
     // Reportes
-    Route::get('/reports', [UserReportController::class, 'index']);
-    Route::post('/reports', [UserReportController::class, 'store']);
-    Route::get('/reports/{id}', [UserReportController::class, 'show']);
-    Route::delete('/reports/{id}', [UserReportController::class, 'destroy']);
-});
+    Route::post('/reports', [ReportController::class, 'store']);
+    Route::get('/reports/my', [ReportController::class, 'myReports']);
+   });
+
 
 // ============================================
 // RUTAS DE ADMINISTRADOR

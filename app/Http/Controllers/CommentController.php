@@ -4,72 +4,110 @@ namespace App\Http\Controllers;
 
 use App\Models\Comment;
 use App\Models\CommentReply;
-use App\Models\Post;
+use App\Models\Like;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class CommentController extends Controller
 {
-    /**
-     * Obtener comentarios de un post
-     */
     public function index($postId)
     {
-        $post = Post::findOrFail($postId);
         $user = Auth::user();
 
+        if ($user->rol_id !== 3) {
+            return response()->json(['comments' => [], 'message' => 'No autorizado'], 403);
+        }
+
         $comments = Comment::where('post_id', $postId)
-            ->with([
-                'user:id,nombre,username,foto',
-                'replies.user:id,nombre,username,foto',
-            ])
-            ->latest()
+            ->with(['user:id,nombre,apellidos,username,foto'])
+            ->orderBy('created_at', 'asc')
             ->get();
 
-        $comments = $comments->map(function ($comment) use ($user) {
+        $commentIds = $comments->pluck('id');
+        
+        // Sin whereNull para reply_id
+        $userCommentLikes = Like::where('user_id', $user->id)
+            ->whereIn('comment_id', $commentIds)
+            ->whereNull('post_id') // IMPORTANTE: solo likes de comentarios
+            ->whereNull('reply_id')
+            ->pluck('comment_id')
+            ->toArray();
+
+        $baseUrl = config('app.url');
+
+        $formatted = $comments->map(function($comment) use ($user, $userCommentLikes, $baseUrl) {
+            $replies = CommentReply::where('comment_id', $comment->id)
+                ->with(['user:id,nombre,apellidos,username,foto'])
+                ->orderBy('created_at', 'asc')
+                ->get();
+
+            $replyIds = $replies->pluck('id');
+            
+            $userReplyLikes = Like::where('user_id', $user->id)
+                ->whereIn('reply_id', $replyIds)
+                ->whereNull('post_id') // IMPORTANTE
+                ->pluck('reply_id')
+                ->toArray();
+
+            // Contar SOLO likes de este comentario
+            $commentLikesCount = Like::where('comment_id', $comment->id)
+                ->whereNull('post_id') // CLAVE: excluir likes de posts
+                ->whereNull('reply_id') // CLAVE: excluir likes de respuestas
+                ->count();
+
             return [
                 'id' => $comment->id,
                 'contenido' => $comment->contenido,
                 'created_at' => $comment->created_at->diffForHumans(),
+                'likes_count' => $commentLikesCount,
+                'replies_count' => $replies->count(),
+                'user_liked' => in_array($comment->id, $userCommentLikes),
                 'user' => [
                     'id' => $comment->user->id,
                     'nombre' => $comment->user->nombre,
+                    'apellidos' => $comment->user->apellidos ?? '',
                     'username' => $comment->user->username,
-                    'foto' => $comment->user->foto ? asset('storage/' . $comment->user->foto) : null,
+                    'foto' => $comment->user->foto ? $baseUrl . '/storage/' . $comment->user->foto : null,
                 ],
-                'replies_count' => $comment->replies->count(),
-                'replies' => $comment->replies->map(function ($reply) {
+                'replies' => $replies->map(function($reply) use ($user, $userReplyLikes, $baseUrl) {
+                    // Contar SOLO likes de esta respuesta
+                    $replyLikesCount = Like::where('reply_id', $reply->id)
+                        ->whereNull('post_id')
+                        ->count();
+                    
                     return [
                         'id' => $reply->id,
                         'contenido' => $reply->contenido,
                         'created_at' => $reply->created_at->diffForHumans(),
+                        'likes_count' => $replyLikesCount,
+                        'user_liked' => in_array($reply->id, $userReplyLikes),
                         'user' => [
                             'id' => $reply->user->id,
                             'nombre' => $reply->user->nombre,
+                            'apellidos' => $reply->user->apellidos ?? '',
                             'username' => $reply->user->username,
-                            'foto' => $reply->user->foto ? asset('storage/' . $reply->user->foto) : null,
+                            'foto' => $reply->user->foto ? $baseUrl . '/storage/' . $reply->user->foto : null,
                         ],
+                        'can_delete' => $reply->user_id === $user->id,
                     ];
                 }),
+                'can_delete' => $comment->user_id === $user->id,
             ];
         });
 
-        return response()->json([
-            'comments' => $comments,
-        ]);
+        return response()->json(['comments' => $formatted], 200);
     }
 
-    /**
-     * Crear un comentario en un post
-     */
     public function store(Request $request, $postId)
     {
-        $request->validate([
-            'contenido' => 'required|string|max:500',
-        ]);
-
         $user = Auth::user();
-        $post = Post::findOrFail($postId);
+
+        if ($user->rol_id !== 3) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $request->validate(['contenido' => 'required|string|max:500']);
 
         $comment = Comment::create([
             'post_id' => $postId,
@@ -77,94 +115,101 @@ class CommentController extends Controller
             'contenido' => $request->contenido,
         ]);
 
-        $comment->load('user:id,nombre,username,foto');
+        $comment->load('user');
+        $baseUrl = config('app.url');
 
         return response()->json([
-            'message' => 'Comentario creado',
             'comment' => [
                 'id' => $comment->id,
                 'contenido' => $comment->contenido,
                 'created_at' => $comment->created_at->diffForHumans(),
-                'user' => [
-                    'id' => $comment->user->id,
-                    'nombre' => $comment->user->nombre,
-                    'username' => $comment->user->username,
-                    'foto' => $comment->user->foto ? asset('storage/' . $comment->user->foto) : null,
-                ],
+                'likes_count' => 0,
                 'replies_count' => 0,
+                'user_liked' => false,
+                'user' => [
+                    'id' => $user->id,
+                    'nombre' => $user->nombre,
+                    'apellidos' => $user->apellidos ?? '',
+                    'username' => $user->username,
+                    'foto' => $user->foto ? $baseUrl . '/storage/' . $user->foto : null,
+                ],
                 'replies' => [],
-            ],
+                'can_delete' => true,
+            ]
         ], 201);
     }
 
-    /**
-     * Actualizar un comentario
-     */
-    public function update(Request $request, $postId, $commentId)
-    {
-        $request->validate([
-            'contenido' => 'required|string|max:500',
-        ]);
-
-        $user = Auth::user();
-        $comment = Comment::where('post_id', $postId)
-            ->where('id', $commentId)
-            ->firstOrFail();
-
-        // Verificar que el usuario sea el dueño
-        if ($comment->user_id !== $user->id) {
-            return response()->json([
-                'message' => 'No tienes permiso para editar este comentario'
-            ], 403);
-        }
-
-        $comment->update([
-            'contenido' => $request->contenido,
-        ]);
-
-        return response()->json([
-            'message' => 'Comentario actualizado',
-            'comment' => $comment,
-        ]);
-    }
-
-    /**
-     * Eliminar un comentario
-     */
     public function destroy($postId, $commentId)
     {
-        $user = Auth::user();
-        $comment = Comment::where('post_id', $postId)
-            ->where('id', $commentId)
-            ->firstOrFail();
+        $comment = Comment::where('post_id', $postId)->where('id', $commentId)->firstOrFail();
 
-        // Verificar que el usuario sea el dueño
-        if ($comment->user_id !== $user->id) {
-            return response()->json([
-                'message' => 'No tienes permiso para eliminar este comentario'
-            ], 403);
+        if ($comment->user_id !== Auth::id()) {
+            return response()->json(['message' => 'No autorizado'], 403);
         }
 
         $comment->delete();
-
-        return response()->json([
-            'message' => 'Comentario eliminado',
-        ]);
+        return response()->json(['message' => 'Comentario eliminado'], 200);
     }
 
-    /**
-     * Crear una respuesta a un comentario
-     */
-    public function storeReply(Request $request, $postId, $commentId)
+    public function toggleLike($postId, $commentId)
     {
-        $request->validate([
-            'contenido' => 'required|string|max:500',
+        $user = Auth::user();
+
+        if ($user->rol_id !== 3) {
+            Log::info('❌ Usuario no es estudiante', ['user_id' => $user->id, 'rol' => $user->rol_id]);
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $comment = Comment::where('post_id', $postId)->where('id', $commentId)->firstOrFail();
+
+        Log::info('👍 toggleLike comentario', [
+            'user_id' => $user->id,
+            'post_id' => $postId,
+            'comment_id' => $commentId
         ]);
 
+        // Buscar like SIN post_id
+        $like = Like::where('comment_id', $comment->id)
+            ->where('user_id', $user->id)
+            ->whereNull('post_id')
+            ->whereNull('reply_id')
+            ->first();
+
+        if ($like) {
+            $like->delete();
+            $liked = false;
+            Log::info('➖ Like eliminado');
+        } else {
+            // Crear like SIN post_id
+            $created = Like::create([
+                'comment_id' => $comment->id,
+                'user_id' => $user->id,
+                // NO incluir post_id
+            ]);
+            $liked = true;
+            Log::info('➕ Like creado', ['like_id' => $created->id]);
+        }
+
+        // Contar likes SIN post_id
+        $likesCount = Like::where('comment_id', $comment->id)
+            ->whereNull('post_id')
+            ->whereNull('reply_id')
+            ->count();
+
+        Log::info('📊 Resultado', ['liked' => $liked, 'total_likes' => $likesCount]);
+
+        return response()->json(['liked' => $liked, 'likes_count' => $likesCount], 200);
+    }
+
+    public function storeReply(Request $request, $postId, $commentId)
+    {
         $user = Auth::user();
-        $comment = Comment::where('post_id', $postId)
-            ->where('id', $commentId)
-            ->firstOrFail();
+
+        if ($user->rol_id !== 3) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $request->validate(['contenido' => 'required|string|max:500']);
 
         $reply = CommentReply::create([
             'comment_id' => $commentId,
@@ -172,104 +217,86 @@ class CommentController extends Controller
             'contenido' => $request->contenido,
         ]);
 
-        $reply->load('user:id,nombre,username,foto');
+        $reply->load('user');
+        $baseUrl = config('app.url');
 
         return response()->json([
-            'message' => 'Respuesta creada',
             'reply' => [
                 'id' => $reply->id,
                 'contenido' => $reply->contenido,
                 'created_at' => $reply->created_at->diffForHumans(),
+                'likes_count' => 0,
+                'user_liked' => false,
                 'user' => [
-                    'id' => $reply->user->id,
-                    'nombre' => $reply->user->nombre,
-                    'username' => $reply->user->username,
-                    'foto' => $reply->user->foto ? asset('storage/' . $reply->user->foto) : null,
+                    'id' => $user->id,
+                    'nombre' => $user->nombre,
+                    'apellidos' => $user->apellidos ?? '',
+                    'username' => $user->username,
+                    'foto' => $user->foto ? $baseUrl . '/storage/' . $user->foto : null,
                 ],
-            ],
+                'can_delete' => true,
+            ]
         ], 201);
     }
 
-    /**
-     * Actualizar una respuesta
-     */
-    public function updateReply(Request $request, $postId, $commentId, $replyId)
-    {
-        $request->validate([
-            'contenido' => 'required|string|max:500',
-        ]);
-
-        $user = Auth::user();
-        $reply = CommentReply::where('comment_id', $commentId)
-            ->where('id', $replyId)
-            ->firstOrFail();
-
-        // Verificar que el usuario sea el dueño
-        if ($reply->user_id !== $user->id) {
-            return response()->json([
-                'message' => 'No tienes permiso para editar esta respuesta'
-            ], 403);
-        }
-
-        $reply->update([
-            'contenido' => $request->contenido,
-        ]);
-
-        return response()->json([
-            'message' => 'Respuesta actualizada',
-            'reply' => $reply,
-        ]);
-    }
-
-    /**
-     * Eliminar una respuesta
-     */
     public function destroyReply($postId, $commentId, $replyId)
     {
-        $user = Auth::user();
-        $reply = CommentReply::where('comment_id', $commentId)
-            ->where('id', $replyId)
-            ->firstOrFail();
+        $reply = CommentReply::where('comment_id', $commentId)->where('id', $replyId)->firstOrFail();
 
-        // Verificar que el usuario sea el dueño
-        if ($reply->user_id !== $user->id) {
-            return response()->json([
-                'message' => 'No tienes permiso para eliminar esta respuesta'
-            ], 403);
+        if ($reply->user_id !== Auth::id()) {
+            return response()->json(['message' => 'No autorizado'], 403);
         }
 
         $reply->delete();
-
-        return response()->json([
-            'message' => 'Respuesta eliminada',
-        ]);
+        return response()->json(['message' => 'Respuesta eliminada'], 200);
     }
 
-    /**
-     * Dar/quitar like a un comentario
-     */
-    public function toggleLike($postId, $commentId)
+    public function toggleReplyLike($replyId)
     {
         $user = Auth::user();
-        $comment = Comment::where('post_id', $postId)
-            ->where('id', $commentId)
-            ->firstOrFail();
 
-        $like = $comment->likes()->where('user_id', $user->id)->first();
+        if ($user->rol_id !== 3) {
+            Log::info('❌ Usuario no es estudiante (reply)', ['user_id' => $user->id]);
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $reply = CommentReply::findOrFail($replyId);
+
+        Log::info('👍 toggleLike respuesta', [
+            'user_id' => $user->id,
+            'reply_id' => $replyId,
+            'comment_id' => $reply->comment_id
+        ]);
+
+        // Buscar like SIN post_id
+        $like = Like::where('reply_id', $reply->id)
+            ->where('user_id', $user->id)
+            ->whereNull('post_id')
+            ->first();
 
         if ($like) {
             $like->delete();
             $liked = false;
+            Log::info('➖ Like en respuesta eliminado');
         } else {
-            $comment->likes()->create([
+            // Crear like SIN post_id
+            $created = Like::create([
+                'comment_id' => $reply->comment_id,
+                'reply_id' => $reply->id,
                 'user_id' => $user->id,
+                // NO incluir post_id
             ]);
             $liked = true;
+            Log::info('➕ Like en respuesta creado', ['like_id' => $created->id]);
         }
 
-        return response()->json([
-            'liked' => $liked,
-            'likes_count' => $comment->likes()->count(),
-        ]);
+        // Contar likes SIN post_id
+        $likesCount = Like::where('reply_id', $reply->id)
+            ->whereNull('post_id')
+            ->count();
+
+        Log::info('📊 Resultado reply', ['liked' => $liked, 'total_likes' => $likesCount]);
+
+        return response()->json(['liked' => $liked, 'likes_count' => $likesCount], 200);
     }
 }

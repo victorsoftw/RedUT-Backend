@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('post_id')->nullable()->constrained('posts')->cascadeOnDelete();
             $table->foreignId('comment_id')->nullable()->constrained('comments')->cascadeOnDelete();
+            $table->foreignId('reply_id')->nullable()->constrained('comment_replies')->cascadeOnDelete();
             $table->timestamps();
         });
     }

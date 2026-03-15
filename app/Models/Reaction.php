@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Reaction extends Model
 {
+    protected $table = 'reactions';
     protected $fillable = [
         'user_id',
         'post_id',
