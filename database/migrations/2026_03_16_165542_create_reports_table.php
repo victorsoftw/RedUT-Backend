@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('reports', function (Blueprint $table) {
@@ -18,10 +15,10 @@ return new class extends Migration
             $table->foreignId('post_id')->nullable()->constrained('posts')->cascadeOnDelete();
             $table->foreignId('comment_id')->nullable()->constrained('comments')->cascadeOnDelete();
             $table->foreignId('message_id')->nullable()->constrained('messages')->cascadeOnDelete();
+            $table->foreignId('product_id')->nullable()->constrained('marketplace_products')->cascadeOnDelete(); // ✅ AGREGAR AQUÍ
 
-            $table->enum('tipo_reporte', ['usuario', 'post', 'comentario', 'mensaje'])->default('usuario');
+            $table->enum('tipo_reporte', ['usuario', 'post', 'comentario', 'mensaje', 'producto'])->default('usuario'); // ✅ YA CON 'producto'
             
-            // Razón predefinida
             $table->enum('razon', [
                 'contenido_sexual',
                 'acoso_bullying',
@@ -32,20 +29,13 @@ return new class extends Migration
                 'otro'
             ])->nullable();
 
-            // Descripción adicional (opcional)
             $table->text('descripcion')->nullable();
-
-            // Mantener motivo como texto libre (backward compatibility)
-            // O mejor: renombrar 'motivo' a 'descripcion'
-
+            $table->text('motivo')->nullable();
             $table->enum('estado', ['pendiente', 'revisado', 'resuelto'])->default('pendiente');
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('reports');

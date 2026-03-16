@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Post;
 use App\Models\Hashtag;
 use App\Models\SearchHistory;
+use App\Models\MarketplaceProduct;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -149,5 +150,60 @@ class SearchController extends Controller
         SearchHistory::clearHistory(Auth::id());
 
         return response()->json(['message' => 'Historial borrado'], 200);
+    }
+
+    /**
+     * RF-140: Buscar productos/servicios en Marketplace por palabras clave
+     */
+    public function marketplace(Request $request)
+    {
+        $query = $request->input('query', '');
+
+        if (strlen($query) < 2) {
+            return response()->json(['products' => []], 200);
+        }
+
+        $products = MarketplaceProduct::where(function($q) use ($query) {
+            $q->where('titulo', 'LIKE', "%{$query}%")
+            ->orWhere('descripcion', 'LIKE', "%{$query}%");
+        })
+        ->available()
+        ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'category', 'images'])
+        ->orderBy('created_at', 'desc')
+        ->limit(20)
+        ->get();
+
+        // Guardar en historial
+        SearchHistory::create([
+            'user_id' => Auth::id(),
+            'query' => $query,
+            'tipo' => 'producto',
+        ]);
+
+        $baseUrl = config('app.url');
+        $userId = Auth::id();
+
+        $formatted = $products->map(function($p) use ($baseUrl, $userId) {
+            return [
+                'id' => $p->id,
+                'titulo' => $p->titulo,
+                'descripcion' => substr($p->descripcion, 0, 100) . '...',
+                'precio' => $p->precio,
+                'moneda' => $p->moneda,
+                'tipo' => $p->tipo,
+                'seller' => [
+                    'nombre' => $p->user->nombre,
+                    'username' => $p->user->username,
+                    'carrera' => $p->user->carrera->nombre,
+                ],
+                'category' => $p->category->nombre,
+                'images' => $p->images->sortBy('orden')->map(function($img) use ($baseUrl) {
+                    return $baseUrl . '/storage/' . $img->imagen_url;
+                }),
+                'is_favorited' => $p->isFavoritedBy($userId),
+            ];
+        });
+
+        return response()->json(['products' => $formatted], 200);
     }
 }
