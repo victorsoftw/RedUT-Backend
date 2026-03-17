@@ -58,7 +58,7 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
         event(new Verified($user));
     }
 
-    // ✅ REDIRIGIR AL FRONTEND con éxito
+    //  REDIRIGIR AL FRONTEND con éxito
     $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
     return redirect()->away($frontendUrl . '/email/verified');
     
@@ -100,7 +100,7 @@ Route::middleware('auth:sanctum')->group(function () {
             'matricula' => $user->matricula,
             'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
             'genero' => $user->profile->genero ?? null,
-            'rol_id' => $user->rol_id, // ✅ AGREGADO
+            'rol_id' => $user->rol_id, //  AGREGADO
             'estado' => $user->estado,
             'carrera_id' => $user->carrera_id,
             'carrera' => $user->carrera->nombre ?? 'Sin carrera',

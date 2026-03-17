@@ -314,7 +314,7 @@ class PostController extends Controller
                 'tiene_video' => $post->tiene_video,
                 'created_at' => $post->created_at->diffForHumans(),
                 
-                // ✅ CAMBIO: usar 'author' para consistencia con feed
+                // CAMBIO: usar 'author' para consistencia con feed
                 'author' => [
                     'id' => $post->user->id,
                     'nombre' => $post->user->nombre,
@@ -339,12 +339,12 @@ class PostController extends Controller
                 'is_liked' => $post->likes()->where('user_id', $currentUser->id)->exists(),
                 'comments_count' => $post->comments()->count(),
                 
-                // ✅ Reacciones con estructura correcta
+                // Reacciones con estructura correcta
                 'reactions' => $reactionsByEmoji->toArray(),
                 'reactions_total' => $reactionsByEmoji->sum(),
                 'user_reaction' => $userReaction ? $userReaction->emoji : null,
                 
-                // ✅ Permiso de eliminar
+                // Permiso de eliminar
                 'can_delete' => $post->user_id === $currentUser->id,
             ];
         });

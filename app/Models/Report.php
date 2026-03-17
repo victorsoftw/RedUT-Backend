@@ -9,17 +9,20 @@ class Report extends Model
     protected $table = 'reports';
     
     protected $fillable = [
-        'reporter_id',
-        'reported_user_id',
-        'post_id',
-        'comment_id',
-        'message_id',
-        'tipo_reporte',
-        'razon',         
-        'descripcion',   
-        'motivo',
-        'estado',
+    'reporter_id',
+    'reported_user_id',
+    'post_id',
+    'comment_id',
+    'message_id',
+    'product_id',
+    'global_message_id', 
+    'tipo_reporte',
+    'razon',
+    'descripcion',
+    'motivo',
+    'estado',
     ];
+
 
     protected $casts = [
         'created_at' => 'datetime',
@@ -56,5 +59,29 @@ class Report extends Model
     public function comment()
     {
         return $this->belongsTo(Comment::class);
+    }
+   
+    /**
+     * Mensaje reportado
+     */
+    public function message()
+    {
+        return $this->belongsTo(Message::class);
+    }
+
+    /**
+     * Producto reportado
+     */
+    public function product()
+    {
+        return $this->belongsTo(MarketplaceProduct::class, 'product_id');
+    }
+
+     /**
+     * Mensaje del chat global reportado
+     */
+    public function globalMessage()
+    {
+        return $this->belongsTo(GlobalMessage::class, 'global_message_id');
     }
 }

@@ -22,7 +22,7 @@ class UserController extends Controller
 
         $currentUser = Auth::user();
 
-        // ✅ VALIDACIÓN: Solo estudiantes pueden buscar
+        // VALIDACIÓN: Solo estudiantes pueden buscar
         if ($currentUser->rol_id !== 3) {
             return response()->json([
                 'users' => [],
@@ -55,7 +55,7 @@ class UserController extends Controller
                     'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
                     'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                     'genero' => $user->profile->genero ?? null,
-                    'show_name' => $user->profile ? (bool)$user->profile->show_name : true, // ✅ AGREGAR ESTA LÍNEA
+                    'show_name' => $user->profile ? (bool)$user->profile->show_name : true, // AGREGAR ESTA LÍNEA
                 ];
             });
 
@@ -115,7 +115,7 @@ class UserController extends Controller
                 'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                 'genero' => $user->profile->genero ?? null,
                 'connection' => 'Misma carrera',
-                'show_name' => $user->profile ? (bool)$user->profile->show_name : true, // ✅ AGREGAR ESTA LÍNEA
+                'show_name' => $user->profile ? (bool)$user->profile->show_name : true, // AGREGAR ESTA LÍNEA
             ];
         })->values();
         
@@ -158,7 +158,7 @@ class UserController extends Controller
                     'username' => $follower->username,
                     'foto' => $follower->foto ? asset('storage/' . $follower->foto) : null,
                     'genero' => $follower->profile->genero ?? null,
-                    'show_name' => $follower->profile ? (bool)$follower->profile->show_name : true, // ✅ AGREGAR ESTA LÍNEA
+                    'show_name' => $follower->profile ? (bool)$follower->profile->show_name : true, // AGREGAR ESTA LÍNEA
                 ];
             });
 
@@ -197,7 +197,7 @@ class UserController extends Controller
                     'username' => $followed->username,
                     'foto' => $followed->foto ? asset('storage/' . $followed->foto) : null,
                     'genero' => $followed->profile->genero ?? null,
-                    'show_name' => $followed->profile ? (bool)$followed->profile->show_name : true, // ✅ AGREGAR ESTA LÍNEA
+                    'show_name' => $followed->profile ? (bool)$followed->profile->show_name : true, // AGREGAR ESTA LÍNEA
                 ];
             });
 
@@ -293,7 +293,7 @@ public function posts($userId)
                 'username' => $post->user->username,
                 'foto' => $post->user->foto ? $baseUrl . '/storage/' . $post->user->foto : null,
                 'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
-                'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true, // ✅ AGREGAR ESTA LÍNEA
+                'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true, // AGREGAR ESTA LÍNEA
             ],
             'can_edit' => $post->user_id === $currentUser->id,
             'can_delete' => $post->user_id === $currentUser->id,

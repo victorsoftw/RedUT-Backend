@@ -232,7 +232,7 @@ class UserRegistrationService
                 Mail::to($user->email)->send(new WelcomeMail($user));
                 Log::info('📧 Correo de bienvenida enviado', ['email' => $user->email]);
             } catch (\Exception $e) {
-                Log::error('❌ Error al enviar email de bienvenida', [
+                Log::error(' Error al enviar email de bienvenida', [
                     'email' => $user->email,
                     'error' => $e->getMessage()
                 ]);

@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Auth\Events\Verified;
 use App\Models\User;
 use App\Observers\UserObserver;
+use App\Models\GlobalMessage;
+use App\Observers\GlobalMessageObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
    public function boot(): void
     {
+        GlobalMessage::observe(GlobalMessageObserver::class);
 
         User::observe(UserObserver::class);
 

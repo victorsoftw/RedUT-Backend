@@ -190,8 +190,8 @@ class UserProfileController extends Controller
 
         $profile->update($profileData);
 
-        Log::info('✅ Perfil actualizado:', $profile->fresh()->toArray());
-        Log::info('✅ Usuario actualizado:', $user->fresh()->only(['nombre', 'apellidos', 'username']));
+        Log::info(' Perfil actualizado:', $profile->fresh()->toArray());
+        Log::info(' Usuario actualizado:', $user->fresh()->only(['nombre', 'apellidos', 'username']));
 
         return response()->json([
             'message' => 'Perfil actualizado exitosamente',

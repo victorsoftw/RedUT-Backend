@@ -22,7 +22,7 @@ class StudentOnly
             ], 401);
         }
 
-        // 🔥 SOLO ROL 3 (ESTUDIANTE)
+        // SOLO ROL 3 (ESTUDIANTE)
         if ($request->user()->rol_id !== 3) {
             return response()->json([
                 'message' => 'Esta función solo está disponible para estudiantes'

@@ -156,13 +156,13 @@ class CommentController extends Controller
         $user = Auth::user();
 
         if ($user->rol_id !== 3) {
-            Log::info('❌ Usuario no es estudiante', ['user_id' => $user->id, 'rol' => $user->rol_id]);
+            Log::info(' Usuario no es estudiante', ['user_id' => $user->id, 'rol' => $user->rol_id]);
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
         $comment = Comment::where('post_id', $postId)->where('id', $commentId)->firstOrFail();
 
-        Log::info('👍 toggleLike comentario', [
+        Log::info(' toggleLike comentario', [
             'user_id' => $user->id,
             'post_id' => $postId,
             'comment_id' => $commentId
@@ -256,13 +256,13 @@ class CommentController extends Controller
         $user = Auth::user();
 
         if ($user->rol_id !== 3) {
-            Log::info('❌ Usuario no es estudiante (reply)', ['user_id' => $user->id]);
+            Log::info(' Usuario no es estudiante (reply)', ['user_id' => $user->id]);
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
         $reply = CommentReply::findOrFail($replyId);
 
-        Log::info('👍 toggleLike respuesta', [
+        Log::info(' toggleLike respuesta', [
             'user_id' => $user->id,
             'reply_id' => $replyId,
             'comment_id' => $reply->comment_id

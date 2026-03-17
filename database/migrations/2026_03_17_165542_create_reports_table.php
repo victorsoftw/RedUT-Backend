@@ -15,10 +15,11 @@ return new class extends Migration
             $table->foreignId('post_id')->nullable()->constrained('posts')->cascadeOnDelete();
             $table->foreignId('comment_id')->nullable()->constrained('comments')->cascadeOnDelete();
             $table->foreignId('message_id')->nullable()->constrained('messages')->cascadeOnDelete();
-            $table->foreignId('product_id')->nullable()->constrained('marketplace_products')->cascadeOnDelete(); // ✅ AGREGAR AQUÍ
+            $table->foreignId('product_id')->nullable()->constrained('marketplace_products')->cascadeOnDelete(); 
+            $table->foreignId('global_message_id')->nullable()->constrained('global_messages')->cascadeOnDelete(); 
 
-            $table->enum('tipo_reporte', ['usuario', 'post', 'comentario', 'mensaje', 'producto'])->default('usuario'); // ✅ YA CON 'producto'
-            
+            $table->enum('tipo_reporte', ['usuario', 'post', 'comentario', 'mensaje', 'producto', 'chat_global']); 
+
             $table->enum('razon', [
                 'contenido_sexual',
                 'acoso_bullying',

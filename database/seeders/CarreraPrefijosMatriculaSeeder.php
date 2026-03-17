@@ -44,9 +44,9 @@ class CarreraPrefijosMatriculaSeeder extends Seeder
                     'carrera_id' => $carrera->id,
                 ]);
                 
-                echo "✅ Prefijo {$prefijo} → {$carrera->nombre}\n";
+                echo "Prefijo {$prefijo} → {$carrera->nombre}\n";
             } else {
-                echo "❌ ERROR: No se encontró carrera con código '{$codigoCarrera}' para prefijo {$prefijo}\n";
+                echo " ERROR: No se encontró carrera con código '{$codigoCarrera}' para prefijo {$prefijo}\n";
             }
         }
     }

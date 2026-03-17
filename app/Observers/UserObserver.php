@@ -9,7 +9,7 @@ class UserObserver
 {
     public function creating(User $user): void
     {
-        // ✅ YA NO necesitamos asignar direccion_academica_id ni universidad_id
+        // YA NO necesitamos asignar direccion_academica_id ni universidad_id
         // Se obtienen automáticamente vía relaciones Eloquent
         
         // Si necesitas hacer algo al crear usuario, hazlo aquí
@@ -24,7 +24,7 @@ class UserObserver
      */
     public function updating(User $user): void
     {
-        // ✅ YA NO necesitamos actualizar direccion_academica_id ni universidad_id
+        // YA NO necesitamos actualizar direccion_academica_id ni universidad_id
         // Se obtienen automáticamente vía relaciones Eloquent
     }
     
