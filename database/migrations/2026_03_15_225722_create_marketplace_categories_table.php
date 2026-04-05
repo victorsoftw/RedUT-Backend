@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('marketplace_categories', function (Blueprint $table) {
             $table->id();
             $table->string('nombre', 100)->unique();
-            $table->string('icono', 10)->nullable(); // Emoji
             $table->timestamps();
         });
     }

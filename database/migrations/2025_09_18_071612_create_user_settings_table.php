@@ -6,29 +6,30 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('user_settings', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            
+            // RF-151: Tema visual (modo claro/oscuro)
             $table->boolean('dark_mode')->default(false);
-            $table->boolean('email_notifications')->default(true);
-            $table->boolean('push_notifications')->default(true);
+            
+            // RF-149: Privacidad de publicaciones (todos o solo amigos)
+            $table->enum('post_privacy', ['todos', 'amigos'])->default('todos');
+            
+            // RF-150: Permitir menciones (en posts, comentarios y chat global)
+            $table->boolean('allow_mentions')->default(true);
+            
+            // Extra: Mostrar estado en línea
             $table->boolean('show_online_status')->default(true);
-            $table->boolean('allow_friend_requests')->default(true);
-            $table->boolean('allow_tagging')->default(true);
-            $table->boolean('private_account')->default(false); // cuenta pública o privada
-            $table->string('language')->default('es');
+            
             $table->timestamps();
+            
+            $table->index('user_id');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('user_settings');

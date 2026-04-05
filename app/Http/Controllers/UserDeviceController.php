@@ -60,4 +60,18 @@ class UserDeviceController extends Controller
 
         return response()->json(['message' => 'Dispositivo cerrado y eliminado']);
     }
+    public function logoutAllDevices(Request $request)
+    {
+        $user = $request->user();
+        
+        // Revocar todos los tokens excepto el actual
+        $user->tokens()->where('id', '!=', $user->currentAccessToken()->id)->delete();
+        
+        // Mantener solo el dispositivo actual (si se pudiese identificar)
+        // Para simplificar, borramos todos los dispositivos menos los de las vistas actuales
+        // Pero lo más limpio es borrarlos todos excepto el token usado.
+        UserDevice::where('user_id', $user->id)->delete();
+
+        return response()->json(['message' => 'Todas las demás sesiones han sido cerradas.']);
+    }
 }

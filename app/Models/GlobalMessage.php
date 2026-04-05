@@ -33,6 +33,8 @@ class GlobalMessage extends Model
         'updated_at' => 'datetime',
     ];
 
+    protected $appends = ['is_egresado'];
+
     /**
      * Usuario que envió (puede ser null si fue eliminado)
      */
@@ -162,5 +164,23 @@ class GlobalMessage extends Model
     public function getUserReaction($userId)
     {
         return $this->reactions()->where('user_id', $userId)->first();
+    }
+
+    /**
+     * Getter virtual (RF-155) para is_egresado
+     */
+    public function getIsEgresadoAttribute()
+    {
+        if ($this->is_anonymous) {
+            return false;
+        }
+
+        // Si el usuario fue desactivado/borrado por egreso
+        if (is_null($this->user)) {
+            return true;
+        }
+
+        // Si el usuario sigue existiendo pero su estado ya es egresado
+        return $this->user->estado === 'egresado';
     }
 }

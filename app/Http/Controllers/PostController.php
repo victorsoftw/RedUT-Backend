@@ -119,10 +119,17 @@ class PostController extends Controller
         if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
 
         $request->validate([
-            'texto' => 'required|string|max:220',
+            'texto' => 'nullable|string|max:600',
             'imagenes' => 'nullable|array|max:4',
             'imagenes.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:10240',
         ]);
+
+        if (empty($request->texto) && !$request->hasFile('imagenes')) {
+            return response()->json([
+                'message' => 'La publicación debe tener texto o al menos una imagen',
+                'errors' => ['texto' => ['El campo texto es obligatorio cuando no hay imágenes.']]
+            ], 422);
+        }
 
         DB::beginTransaction();
         
@@ -132,6 +139,26 @@ class PostController extends Controller
                 'texto' => $request->texto,
                 'tiene_video' => false,
             ]);
+
+            // RF-081: Notificar menciones en el texto
+            if (!empty($request->texto)) {
+                preg_match_all('/@([a-zA-Z0-9_]+)/', $request->texto, $matches);
+                if (!empty($matches[1])) {
+                    $mentionedUsers = \App\Models\User::whereIn('username', $matches[1])->get();
+                    foreach ($mentionedUsers as $mentionedUser) {
+                        if ($mentionedUser->id !== $user->id) {
+                            event(new \App\Events\UserGeneratedNotification(
+                                $mentionedUser->id,
+                                'post_mention',
+                                $user->nombre . ' te ha mencionado en una publicación.',
+                                'post',
+                                $post->id,
+                                ['username' => $user->username]
+                            ));
+                        }
+                    }
+                }
+            }
 
             if ($request->hasFile('imagenes')) {
                 foreach ($request->file('imagenes') as $imagen) {
@@ -217,6 +244,17 @@ class PostController extends Controller
             'updated_at' => now(),
         ]);
 
+        if ($post->user_id !== $user->id) {
+            event(new \App\Events\UserGeneratedNotification(
+                $post->user_id,
+                'post_like',
+                $user->nombre . ' le dio me gusta a tu publicación.',
+                'post',
+                $post->id,
+                ['username' => $user->username]
+            ));
+        }
+
         return response()->json(['liked' => true, 'likes_count' => $post->likes()->count() + 1]);
     }
 
@@ -239,6 +277,18 @@ class PostController extends Controller
         'user_id' => $user->id,
         'emoji' => $request->emoji
     ]);
+
+    $post = Post::findOrFail($id);
+    if ($post->user_id !== $user->id) {
+        event(new \App\Events\UserGeneratedNotification(
+            $post->user_id,
+            'post_reaction',
+            $user->nombre . ' ha reaccionado ' . $request->emoji . ' a tu publicación.',
+            'post',
+            $post->id,
+            ['username' => $user->username, 'emoji' => $request->emoji]
+        ));
+    }
 
     // Obtener estadísticas actualizadas
     $reactionStats = DB::table('reactions')
@@ -353,5 +403,47 @@ class PostController extends Controller
             'posts' => $formattedPosts,
             'total' => $formattedPosts->count(),
         ], 200);
+    }
+
+    public function getReactions($id)
+    {
+        $user = Auth::user();
+        if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+
+        $post = Post::findOrFail($id);
+
+        $reactions = Reaction::with(['user.profile', 'user.carrera'])
+            ->where('post_id', $id)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $baseUrl = config('app.url');
+
+        $formattedReactions = $reactions->map(function ($reaction) use ($baseUrl) {
+            return [
+                'id' => $reaction->id,
+                'emoji' => $reaction->emoji,
+                'created_at' => $reaction->created_at->diffForHumans(),
+                'user' => [
+                    'id' => $reaction->user->id,
+                    'nombre' => $reaction->user->nombre,
+                    'apellidos' => $reaction->user->apellidos ?? '',
+                    'username' => $reaction->user->username,
+                    'foto' => $reaction->user->foto ? $baseUrl . '/storage/' . $reaction->user->foto : null,
+                    'carrera' => $reaction->user->carrera->nombre ?? 'Sin carrera',
+                    'show_name' => $reaction->user->profile ? (bool)$reaction->user->profile->show_name : true,
+                ]
+            ];
+        });
+
+        // Agrupar por emoji para facilitar la UI
+        $grouped = $formattedReactions->groupBy('emoji');
+
+        return response()->json([
+            'post_id' => $post->id,
+            'total' => $formattedReactions->count(),
+            'reactions_by_emoji' => $grouped,
+            'all_reactions' => $formattedReactions
+        ]);
     }
 }

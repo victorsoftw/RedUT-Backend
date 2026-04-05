@@ -21,6 +21,11 @@ use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\BlockedUserController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\MarketplaceInteractionController;
+use App\Http\Controllers\GlobalChatController;
 use App\Models\User;
 
 // Rutas de autenticación
@@ -34,35 +39,8 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleC
 // En routes/api.php
 Route::middleware('auth:sanctum')->get('/google/user', [GoogleAuthController::class, 'getAuthenticatedUser']);
 
-// Ruta para verificar el correo electrónico
-Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) {
-    // Validar firma del enlace (seguridad)
-    if (! $request->hasValidSignature()) {
-        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
-        return redirect()->away($frontendUrl . '/login?error=' . urlencode('Enlace de verificación inválido o expirado'));
-    }
-
-    $user = User::findOrFail($id);
-
-    // Comprobar que el hash coincide con el email
-    if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
-        return redirect()->away($frontendUrl . '/login?error=' . urlencode('Datos de verificación inválidos'));
-    }
-
-    // Marcar verificado (si no lo estaba) y disparar evento Verified
-    if (! $user->hasVerifiedEmail()) {
-        $user->email_verified_at = now();
-        $user->save();
-
-        event(new Verified($user));
-    }
-
-    //  REDIRIGIR AL FRONTEND con éxito
-    $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
-    return redirect()->away($frontendUrl . '/email/verified');
-    
-})->name('verification.verify')->middleware('signed');
+// Ruta para verificar el correo electrónico (NUEVO FLUJO SEGURO)
+Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendingRegistration'])->name('verification.verify_pending');
     
     // Ruta para reenviar el correo de verificación a ususarios estudiantes al registrarse
     Route::post('/email/verification-notification-estudiante', [AuthController::class, 'resendVerificationEmailEstudiante'])
@@ -166,6 +144,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/posts/{id}/like', [PostController::class, 'toggleLike']); // Dar/quitar like
     Route::post('/posts/{id}/react', [PostController::class, 'react']); // Agregar reacción (emoji)
     Route::delete('/posts/{id}/react', [PostController::class, 'removeReaction']); // Quitar reacción
+    Route::get('/posts/{id}/reactions', [PostController::class, 'getReactions']); // Ver reacciones
     
     // ============================================
     // COMENTARIOS
@@ -184,11 +163,24 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ============================================
     // SISTEMA DE MENSAJERÍA
+    // ============================================
     Route::get('/conversations', [MessageController::class, 'conversations']);
     Route::get('/conversations/user/{userId}', [MessageController::class, 'getOrCreateConversation']);
+    Route::delete('/conversations/{id}', [MessageController::class, 'deleteConversation']);
+    
     Route::get('/conversations/{conversationId}/messages', [MessageController::class, 'messages']);
     Route::post('/conversations/{conversationId}/messages', [MessageController::class, 'send']);
-    Route::get('/messages/search', [MessageController::class, 'searchUsers']);
+    
+    Route::put('/messages/{id}', [MessageController::class, 'editMessage']);
+    Route::delete('/messages/{id}', [MessageController::class, 'deleteMessage']);
+    
+    Route::get('/messages/search', [MessageController::class, 'searchMessages']);
+    Route::get('/messages/search-users', [MessageController::class, 'searchUsers']);
+    
+    // Peticiones de Mensajes (No Amigos)
+    Route::get('/message-requests', [MessageController::class, 'getRequests']);
+    Route::post('/message-requests/{id}/accept', [MessageController::class, 'acceptRequest']);
+    Route::post('/message-requests/{id}/reject', [MessageController::class, 'rejectRequest']);
     
     // ============================================
     // SISTEMA DE SEGUIR
@@ -203,6 +195,15 @@ Route::middleware('auth:sanctum')->group(function () {
     // Mis listas (sin parámetro = usuario actual)
     Route::get('/following', [FollowerController::class, 'following']); // Mis seguidos
     Route::get('/followers', [FollowerController::class, 'followers']); // Mis seguidores
+    Route::get('/users/friends', [FollowerController::class, 'friends']); // Mis amigos (mutuos)
+    Route::get('/users/{userId}/friends-status', [FollowerController::class, 'friendStatus']); // Estado de amistad
+    
+    // ============================================
+    // BLOQUEOS
+    // ============================================
+    Route::post('/users/{userId}/block', [BlockedUserController::class, 'block']);
+    Route::delete('/users/{userId}/unblock', [BlockedUserController::class, 'unblock']);
+    Route::get('/users/blocked', [BlockedUserController::class, 'blockedList']);
 
     // Obtener listas de opciones para el perfil
     Route::get('/sentimental-statuses', [CatalogoController::class, 'getSentimentalStatuses']);
@@ -217,6 +218,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Seguridad: dispositivos y 2FA
     Route::get('/security/devices', [UserDeviceController::class, 'index']); // lista dispositivos
     Route::post('/security/devices/{id}/trust', [UserDeviceController::class, 'markTrusted']); // marcar como confiable
+    Route::delete('/security/devices/all', [UserDeviceController::class, 'logoutAllDevices']); // cerrar todas las sesiones
     Route::delete('/security/devices/{id}', [UserDeviceController::class, 'logoutDevice']); // cerrar sesión en dispositivo
 
     Route::get('/security/twofactor', [UserTwoFactorController::class, 'show']); // estado 2FA 
@@ -224,16 +226,57 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/security/twofactor/disable', [UserTwoFactorController::class, 'disable']); // desactivar 2FA
     Route::post('/security/twofactor/verify', [UserTwoFactorController::class, 'verify']); // verificar 2FA
 
-    // Busquedas
+    // Búsquedas
     Route::get('/search/users', [SearchController::class, 'users']);
     Route::get('/search/posts', [SearchController::class, 'posts']);
     Route::get('/search/hashtags', [SearchController::class, 'hashtags']);
+    Route::get('/search/marketplace', [SearchController::class, 'marketplace']); // RF-102, RF-140
     Route::get('/search/history', [SearchController::class, 'history']);
     Route::delete('/search/history', [SearchController::class, 'clearHistory']);
+    
+    // Notificaciones
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::put('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead']);
+    Route::put('/notifications/{id}/mark-read', [NotificationController::class, 'markAsRead']);
+    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
     
     // Reportes
     Route::post('/reports', [ReportController::class, 'store']);
     Route::get('/reports/my', [ReportController::class, 'myReports']);
+
+    // Marketplace
+    Route::prefix('marketplace')->group(function () {
+        Route::get('/', [MarketplaceController::class, 'index']);
+        Route::get('/my-products', [MarketplaceController::class, 'myProducts']);
+        Route::post('/', [MarketplaceController::class, 'store']);
+        Route::get('/{id}', [MarketplaceController::class, 'show']);
+        Route::put('/{id}', [MarketplaceController::class, 'update']);
+        Route::delete('/{id}', [MarketplaceController::class, 'destroy']);
+        
+        // Interacciones
+        Route::post('/{id}/status', [MarketplaceController::class, 'toggleStatus']);
+        Route::post('/{id}/favorite', [MarketplaceController::class, 'toggleFavorite']);
+        Route::post('/{id}/questions', [MarketplaceInteractionController::class, 'storeQuestion']);
+        Route::post('/questions/{questionId}/answer', [MarketplaceInteractionController::class, 'answerQuestion']);
+        Route::post('/{id}/reviews', [MarketplaceInteractionController::class, 'storeReview']);
+    });
+
+    // Chat Global / Universitario (Módulo 12)
+    Route::prefix('global-chat')->group(function () {
+        Route::get('/global', [GlobalChatController::class, 'fetchGlobal']);
+        Route::get('/utc', [GlobalChatController::class, 'fetchUTC']);
+        Route::get('/other/{universidadId}', [GlobalChatController::class, 'fetchOther']);
+        
+        Route::post('/send', [GlobalChatController::class, 'send']);
+        Route::post('/send-anonymous', [GlobalChatController::class, 'sendAnonymous']);
+        
+        Route::post('/{messageId}/react', [GlobalChatController::class, 'react']);
+        Route::delete('/{messageId}/react', [GlobalChatController::class, 'unreact']);
+        
+        Route::get('/online-users', [GlobalChatController::class, 'onlineUsers']);
+        Route::get('/anonymous-quota', [GlobalChatController::class, 'checkAnonymousQuota']);
+    });
    });
 
 

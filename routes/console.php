@@ -8,8 +8,5 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// RF-148
-Schedule::command('messages:cleanup-graduated')->monthly();
-
-// RF-145
-Schedule::command('messages:cleanup-universities')->daily();
+// RF-153 y RF-156: Depuración de chats efímeros y graduados
+Schedule::command('chats:clean')->dailyAt('03:00');

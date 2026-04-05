@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Comment;
 use App\Models\CommentReply;
 use App\Models\Like;
+use App\Models\Post;
+use App\Events\UserGeneratedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -118,6 +120,18 @@ class CommentController extends Controller
         $comment->load('user');
         $baseUrl = config('app.url');
 
+        $post = Post::find($postId);
+        if ($post && $post->user_id !== $user->id) {
+            event(new UserGeneratedNotification(
+                $post->user_id,
+                'new_comment',
+                $user->nombre . ' comentó en tu publicación.',
+                'post',
+                $postId,
+                ['username' => $user->username]
+            ));
+        }
+
         return response()->json([
             'comment' => [
                 'id' => $comment->id,
@@ -180,7 +194,6 @@ class CommentController extends Controller
             $liked = false;
             Log::info('➖ Like eliminado');
         } else {
-            // Crear like SIN post_id
             $created = Like::create([
                 'comment_id' => $comment->id,
                 'user_id' => $user->id,
@@ -188,6 +201,17 @@ class CommentController extends Controller
             ]);
             $liked = true;
             Log::info('➕ Like creado', ['like_id' => $created->id]);
+
+            if ($comment->user_id !== $user->id) {
+                event(new UserGeneratedNotification(
+                    $comment->user_id,
+                    'comment_like',
+                    $user->nombre . ' le dio me gusta a tu comentario.',
+                    'comment',
+                    $comment->id,
+                    ['username' => $user->username]
+                ));
+            }
         }
 
         // Contar likes SIN post_id
@@ -219,6 +243,18 @@ class CommentController extends Controller
 
         $reply->load('user');
         $baseUrl = config('app.url');
+
+        $parentComment = Comment::find($commentId);
+        if ($parentComment && $parentComment->user_id !== $user->id) {
+            event(new UserGeneratedNotification(
+                $parentComment->user_id,
+                'new_reply',
+                $user->nombre . ' respondió a tu comentario.',
+                'comment_reply',
+                $reply->id,
+                ['username' => $user->username]
+            ));
+        }
 
         return response()->json([
             'reply' => [
@@ -279,7 +315,6 @@ class CommentController extends Controller
             $liked = false;
             Log::info('➖ Like en respuesta eliminado');
         } else {
-            // Crear like SIN post_id
             $created = Like::create([
                 'comment_id' => $reply->comment_id,
                 'reply_id' => $reply->id,
@@ -288,6 +323,17 @@ class CommentController extends Controller
             ]);
             $liked = true;
             Log::info('➕ Like en respuesta creado', ['like_id' => $created->id]);
+
+            if ($reply->user_id !== $user->id) {
+                event(new UserGeneratedNotification(
+                    $reply->user_id,
+                    'comment_like',
+                    $user->nombre . ' le dio me gusta a tu respuesta.',
+                    'comment_reply',
+                    $reply->id,
+                    ['username' => $user->username]
+                ));
+            }
         }
 
         // Contar likes SIN post_id

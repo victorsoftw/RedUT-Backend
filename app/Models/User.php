@@ -45,18 +45,31 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'matricula',
 
+        // Relaciones académicas
+        'universidad_id',
+        'direccion_academica_id',
         'carrera_id',
         'rol_id',
+
+        // Foto y estado
         'foto',
         'estado',
+
+        // Auth adicional
         'admin_verification_code',
         'google_id',
+        'google_token',
 
+        // Datos académicos calculados al registrarse
         'anio_ingreso',
         'fecha_ingreso',
         'fecha_graduacion_esperada',
         'duracion_plan_meses',
         'nivel_actual',
+
+        // Online status
+        'is_online',
+        'last_seen_at',
     ];
                 
     /**
@@ -80,8 +93,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'fecha_graduacion_esperada' => 'date',
         ];
     }
+
 
     public function sendEmailVerificationNotification()
     {
@@ -96,6 +111,22 @@ class User extends Authenticatable implements MustVerifyEmail
     public function carreraPrefijoMatricula() 
     { 
         return $this->belongsTo(CarreraPrefijoMatricula::class); 
+    }
+
+    /**
+     * Universidad del usuario
+     */
+    public function universidad()
+    {
+        return $this->belongsTo(universidad::class, 'universidad_id');
+    }
+
+    /**
+     * Dirección académica del usuario
+     */
+    public function direccionAcademica()
+    {
+        return $this->belongsTo(DireccionAcademica::class, 'direccion_academica_id');
     }
 
     public function rol() 
@@ -385,4 +416,14 @@ public function block($userId)
             ->withTimestamps();
     }
 
+    /**
+     * Comprueba si el usuario ya es considerado "graduado" (pasó 1 mes desde su fecha esperada)
+     */
+    public function isGraduated(): bool
+    {
+        if (!$this->fecha_graduacion_esperada) {
+            return false;
+        }
+        return now()->subMonth()->greaterThan($this->fecha_graduacion_esperada);
+    }
 }

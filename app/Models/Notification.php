@@ -25,5 +25,12 @@ protected $casts = [
     {
         return $this->belongsTo(User::class);
     }
+
+    // Scopes de utilidad
+    public function scopeUnread($query)
+    {
+        return $query->where('leida', false);
+    }
+
     
 }

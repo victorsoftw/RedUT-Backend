@@ -4,37 +4,65 @@ namespace App\Http\Controllers;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\MessageRequest as MsgRequest;
+use App\Models\MessageMedia;
 use App\Models\User;
+use App\Services\ContentFilterService;
+use App\Events\UserGeneratedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class MessageController extends Controller
 {
     /**
-     * Listar conversaciones del usuario
+     * =============================================
+     * 1. CONVERSACIONES (HOME DE MENSAJES)
+     * =============================================
      */
     public function conversations()
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 3 || $user->isGraduated()) {
             return response()->json(['conversations' => []], 403);
         }
 
+        // RF-060: Lista de conversaciones activas
+        // RF-056: Ocultar o eliminar si el otro usuario se graduó
         $conversations = Conversation::where('user1_id', $user->id)
             ->orWhere('user2_id', $user->id)
-            ->with(['user1:id,nombre,apellidos,username,foto', 'user2:id,nombre,apellidos,username,foto', 'lastMessage'])
+            ->with(['user1' => function($q){
+                $q->select('id','nombre','apellidos','username','foto','fecha_graduacion_esperada');
+            }, 'user2' => function($q){
+                $q->select('id','nombre','apellidos','username','foto','fecha_graduacion_esperada');
+            }, 'lastMessage'])
             ->orderBy('last_message_at', 'desc')
             ->get();
 
         $baseUrl = config('app.url');
 
-        $formatted = $conversations->map(function($conv) use ($user, $baseUrl) {
+        $activeConversations = [];
+
+        foreach ($conversations as $conv) {
             $otherUser = $conv->getOtherUser($user->id);
+            
+            // RF-056: Si el otro usuario se gradúa, la conversación "desaparece"
+            if ($otherUser && $otherUser->isGraduated()) {
+                continue;
+            }
+
             $lastMsg = $conv->lastMessage;
 
-            return [
+            // Filtro borrado global / borrado por este usuario
+            $isLastMessageVisible = true;
+            if ($lastMsg) {
+                if ($lastMsg->deleted_for_all_at) $isLastMessageVisible = false;
+                if (is_array($lastMsg->deleted_by) && in_array($user->id, $lastMsg->deleted_by)) $isLastMessageVisible = false;
+            }
+
+            $activeConversations[] = [
                 'id' => $conv->id,
                 'other_user' => [
                     'id' => $otherUser->id,
@@ -43,174 +71,56 @@ class MessageController extends Controller
                     'username' => $otherUser->username,
                     'foto' => $otherUser->foto ? $baseUrl . '/storage/' . $otherUser->foto : null,
                 ],
-                'last_message' => $lastMsg ? [
+                'last_message' => ($lastMsg && $isLastMessageVisible) ? [
                     'contenido' => $lastMsg->contenido,
+                    'tiene_multimedia' => $lastMsg->tiene_multimedia,
                     'created_at' => $lastMsg->created_at->diffForHumans(),
                     'is_mine' => $lastMsg->sender_id === $user->id,
+                    'leido' => $lastMsg->leido
                 ] : null,
                 'unread_count' => $conv->unreadCount($user->id),
                 'updated_at' => $conv->last_message_at?->diffForHumans() ?? $conv->updated_at->diffForHumans(),
             ];
-        });
+        }
 
-        return response()->json(['conversations' => $formatted], 200);
+        return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
     }
 
     /**
-     * Obtener o crear conversación con un usuario
+     * RF-065: Eliminar conversación completa
+     * (Borrado local para el usuario que la elimina visualmente para sí mismo)
      */
-    public function getOrCreateConversation($userId)
-    {
-        $currentUser = Auth::user();
-
-        if ($currentUser->rol_id !== 3) {
-            return response()->json(['message' => 'No autorizado'], 403);
-        }
-
-        $otherUser = User::findOrFail($userId);
-
-        if ($otherUser->rol_id !== 3) {
-            return response()->json(['message' => 'Solo puedes chatear con estudiantes'], 403);
-        }
-
-        if ($currentUser->id === $otherUser->id) {
-            return response()->json(['message' => 'No puedes chatear contigo mismo'], 400);
-        }
-
-        //Usar método del modelo (ya maneja el ordenamiento)
-        $conversation = Conversation::getOrCreate($currentUser->id, $otherUser->id);
-
-        $baseUrl = config('app.url');
-
-        return response()->json([
-            'conversation' => [
-                'id' => $conversation->id,
-                'other_user' => [
-                    'id' => $otherUser->id,
-                    'nombre' => $otherUser->nombre,
-                    'apellidos' => $otherUser->apellidos ?? '',
-                    'username' => $otherUser->username,
-                    'foto' => $otherUser->foto ? $baseUrl . '/storage/' . $otherUser->foto : null,
-                ],
-            ]
-        ], 200);
-    }
-
-    /**
-     * Obtener mensajes de una conversación
-     */
-    public function messages($conversationId)
+    public function deleteConversation($id)
     {
         $user = Auth::user();
+        $conversation = Conversation::findOrFail($id);
 
-        if ($user->rol_id !== 3) {
-            return response()->json(['messages' => []], 403);
-        }
-
-        $conversation = Conversation::findOrFail($conversationId);
-
-        // Verificar que el usuario pertenece a la conversación
         if ($conversation->user1_id !== $user->id && $conversation->user2_id !== $user->id) {
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
-        $messages = Message::where('conversation_id', $conversationId)
-            ->with('sender:id,nombre,apellidos,username,foto')
-            ->orderBy('created_at', 'asc')
-            ->get();
+        // Borrar lógicamente todos los mensajes asociándolo como eliminado por este usuario
+        $messages = Message::where('conversation_id', $id)->get();
+        foreach ($messages as $msg) {
+            $deletedBy = is_array($msg->deleted_by) ? $msg->deleted_by : [];
+            if (!in_array($user->id, $deletedBy)) {
+                $deletedBy[] = $user->id;
+                $msg->deleted_by = $deletedBy;
+                $msg->save();
+            }
+        }
 
-        // Marcar mensajes como leídos
-        Message::where('conversation_id', $conversationId)
-            ->where('sender_id', '!=', $user->id)
-            ->where('leido', false)
-            ->update([
-                'leido' => true,
-                'leido_at' => now(),
-            ]);
-
-        $baseUrl = config('app.url');
-
-        $formatted = $messages->map(function($msg) use ($user, $baseUrl) {
-            return [
-                'id' => $msg->id,
-                'contenido' => $msg->contenido,
-                'is_mine' => $msg->sender_id === $user->id,
-                'leido' => $msg->leido,
-                'created_at' => $msg->created_at->format('H:i'),
-                'created_at_full' => $msg->created_at->format('d/m/Y H:i'),
-                'sender' => [
-                    'id' => $msg->sender->id,
-                    'nombre' => $msg->sender->nombre,
-                    'foto' => $msg->sender->foto ? $baseUrl . '/storage/' . $msg->sender->foto : null,
-                ],
-            ];
-        });
-
-        return response()->json(['messages' => $formatted], 200);
+        return response()->json(['message' => 'Conversación eliminada de tu bandeja']);
     }
 
     /**
-     * Enviar mensaje
-     */
-    public function send(Request $request, $conversationId)
-    {
-        $user = Auth::user();
-
-        if ($user->rol_id !== 3) {
-            return response()->json(['message' => 'No autorizado'], 403);
-        }
-
-        $request->validate([
-            'contenido' => 'required|string|max:2000',
-        ]);
-
-        $conversation = Conversation::findOrFail($conversationId);
-
-        // Verificar que el usuario pertenece a la conversación
-        if ($conversation->user1_id !== $user->id && $conversation->user2_id !== $user->id) {
-            return response()->json(['message' => 'No autorizado'], 403);
-        }
-
-        $message = Message::create([
-            'conversation_id' => $conversationId,
-            'sender_id' => $user->id,
-            'contenido' => $request->contenido,
-        ]);
-
-        // Actualizar last_message_at
-        $conversation->update(['last_message_at' => now()]);
-
-        $message->load('sender');
-        $baseUrl = config('app.url');
-
-        return response()->json([
-            'message' => [
-                'id' => $message->id,
-                'contenido' => $message->contenido,
-                'is_mine' => true,
-                'leido' => false,
-                'created_at' => $message->created_at->format('H:i'),
-                'created_at_full' => $message->created_at->format('d/m/Y H:i'),
-                'sender' => [
-                    'id' => $user->id,
-                    'nombre' => $user->nombre,
-                    'foto' => $user->foto ? $baseUrl . '/storage/' . $user->foto : null,
-                ],
-            ]
-        ], 201);
-    }
-
-    /**
-     * Buscar usuarios para iniciar chat
+     * =============================================
+     * 2. BÚSQUEDAS
+     * =============================================
      */
     public function searchUsers(Request $request)
     {
         $user = Auth::user();
-
-        if ($user->rol_id !== 3) {
-            return response()->json(['users' => []], 403);
-        }
-
         $search = $request->input('search', '');
 
         $users = User::where('rol_id', 3)
@@ -238,4 +148,439 @@ class MessageController extends Controller
 
         return response()->json(['users' => $formatted], 200);
     }
+
+    // RF-062 Buscar dentro de una conversación o en todas
+    public function searchMessages(Request $request)
+    {
+        $user = Auth::user();
+        $search = $request->input('search', '');
+        $conversationId = $request->input('conversation_id', null);
+
+        if (empty($search)) return response()->json(['messages' => []]);
+
+        $query = Message::where('contenido', 'LIKE', "%{$search}%")
+            ->whereNull('deleted_for_all_at') // No traer borrados para todos
+            ->where(function($q) use ($user) {
+                // Que no esté en los borrados locales del usuario
+                $q->whereJsonDoesntContain('deleted_by', $user->id)->orWhereNull('deleted_by');
+            });
+
+        if ($conversationId) {
+            $query->where('conversation_id', $conversationId);
+            
+            // Verificar pertenencia
+            $conversation = Conversation::find($conversationId);
+            if ($conversation && $conversation->user1_id !== $user->id && $conversation->user2_id !== $user->id) {
+                return response()->json(['message' => 'No autorizado'], 403);
+            }
+        } else {
+            // Traer mensajes donde estemos en la conversacion
+            $myConvs = Conversation::where('user1_id', $user->id)->orWhere('user2_id', $user->id)->pluck('id');
+            $query->whereIn('conversation_id', $myConvs);
+        }
+
+        $messages = $query->with('sender')->orderBy('created_at', 'desc')->limit(30)->get();
+
+        return response()->json([
+            'results' => $messages->map(function($m) {
+                return [
+                    'id' => $m->id,
+                    'conversation_id' => $m->conversation_id,
+                    'contenido' => $m->contenido,
+                    'sender' => $m->sender->nombre,
+                    'created_at' => $m->created_at->format('d/m/Y H:i'),
+                ];
+            })
+        ]);
+    }
+
+    /**
+     * =============================================
+     * 3. LECTURA DE CHAT
+     * =============================================
+     */
+    public function getOrCreateConversation($userId)
+    {
+        $currentUser = Auth::user();
+
+        if ($currentUser->rol_id !== 3 || $currentUser->isGraduated()) {
+            return response()->json(['message' => 'No autorizado / cuenta finalizada'], 403);
+        }
+
+        $otherUser = User::findOrFail($userId);
+        if ($otherUser->isGraduated()) {
+            return response()->json(['message' => 'El usuario se ha graduado y su buzón está inactivo'], 403);
+        }
+
+        if ($currentUser->id === $otherUser->id) {
+            return response()->json(['message' => 'No puedes chatear contigo mismo'], 400);
+        }
+
+        $conversation = Conversation::getOrCreate($currentUser->id, $otherUser->id);
+        $baseUrl = config('app.url');
+
+        return response()->json([
+            'conversation' => [
+                'id' => $conversation->id,
+                'other_user' => [
+                    'id' => $otherUser->id,
+                    'nombre' => $otherUser->nombre,
+                    'apellidos' => $otherUser->apellidos ?? '',
+                    'username' => $otherUser->username,
+                    'foto' => $otherUser->foto ? $baseUrl . '/storage/' . $otherUser->foto : null,
+                ],
+            ]
+        ], 200);
+    }
+
+    public function messages($conversationId)
+    {
+        $user = Auth::user();
+
+        if ($user->rol_id !== 3 || $user->isGraduated()) {
+            return response()->json(['messages' => []], 403);
+        }
+
+        $conversation = Conversation::findOrFail($conversationId);
+        if ($conversation->user1_id !== $user->id && $conversation->user2_id !== $user->id) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // RF-070 Marcar mensajes como leídos
+        Message::where('conversation_id', $conversationId)
+            ->where('sender_id', '!=', $user->id)
+            ->where('leido', false)
+            ->update([
+                'leido' => true,
+                'leido_at' => now(),
+            ]);
+
+        $messages = Message::where('conversation_id', $conversationId)
+            ->whereNull('deleted_for_all_at') // Ignorar borrados globales cerrados
+            ->where(function($q) use ($user) {
+                // Ignorar borrados locales cerrados
+                $q->whereJsonDoesntContain('deleted_by', $user->id)->orWhereNull('deleted_by');
+            })
+            ->with(['sender:id,nombre,apellidos,username,foto', 'media', 'replyTo'])
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        $baseUrl = config('app.url');
+
+        $formatted = $messages->map(function($msg) use ($user, $baseUrl) {
+            return [
+                'id' => $msg->id,
+                'contenido' => $msg->contenido,
+                'tiene_multimedia' => $msg->tiene_multimedia,
+                'media' => $msg->media->map(fn($m) => [
+                    'id' => $m->id, 'url' => $baseUrl . '/storage/' . $m->file_path, 'type' => $m->type
+                ]),
+                'is_mine' => $msg->sender_id === $user->id,
+                'leido' => $msg->leido, // RF-070 Palomita azul
+                'editado' => $msg->editado,
+                'created_at' => $msg->created_at->format('H:i'),
+                'created_at_full' => $msg->created_at->format('d/m/Y H:i'),
+                'reply_to' => $msg->replyTo ? [ // RF-071 Quote
+                    'id' => $msg->replyTo->id,
+                    'contenido' => $msg->replyTo->contenido,
+                    'sender_name' => $msg->replyTo->sender_id == $user->id ? 'Tú' : 'El otro usuario'
+                ] : null,
+                'sender' => [
+                    'id' => $msg->sender->id,
+                    'nombre' => $msg->sender->nombre,
+                    'foto' => $msg->sender->foto ? $baseUrl . '/storage/' . $msg->sender->foto : null,
+                ],
+            ];
+        });
+
+        return response()->json(['messages' => $formatted], 200);
+    }
+
+    /**
+     * =============================================
+     * 4. ENVÍO DE MENSAJE Y LÓGICA DE REQUESTS
+     * =============================================
+     */
+    public function send(Request $request, $conversationId)
+    {
+        $user = Auth::user();
+
+        if ($user->rol_id !== 3 || $user->isGraduated()) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $request->validate([
+            'contenido' => 'nullable|string|max:2000',
+            'media' => 'nullable|array|max:4',
+            'media.*' => 'file|mimes:jpeg,jpg,png,gif,mp4,mov|max:10240',
+            'reply_to_message_id' => 'nullable|exists:messages,id'
+        ]);
+
+        if (empty($request->contenido) && !$request->hasFile('media')) {
+            return response()->json(['message' => 'Debes enviar texto o archivos multimedia'], 422);
+        }
+
+        // RF-066 Filtrar malas palabras
+        if (ContentFilterService::containsInappropriateContent($request->contenido)) {
+            // Se puede integrar notificar a Admin aquí.
+            return response()->json(['message' => 'Mensaje bloqueado: contiene lenguaje inapropiado'], 400);
+        }
+
+        $conversation = Conversation::findOrFail($conversationId);
+        $otherUserId = $conversation->getOtherUser($user->id)->id;
+        $otherUser = User::find($otherUserId);
+
+        if ($conversation->user1_id !== $user->id && $conversation->user2_id !== $user->id) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // --- VALIDACIONES DE REGLAS (RF-057, RF-058, RF-059, RF-073) ---
+        $isFriend = $user->isFriendWith($otherUserId);
+
+        // Si NO son amigos, procesamos límites y request
+        if (!$isFriend) {
+            // RF-073 Ver si el receptor NO acepta directos
+            if ($otherUser->profile && !$otherUser->profile->allow_messages_from_all) {
+                return response()->json(['message' => 'El usuario solo recibe mensajes de sus contactos'], 403);
+            }
+
+            // RF-059: Limitar multimedia
+            if ($request->hasFile('media')) {
+                return response()->json(['message' => 'No puedes adjuntar archivos a estudiantes que no están en tu red de amigos'], 403);
+            }
+
+            // Checar si hay una Request
+            $msgReq = MsgRequest::where(function($q) use ($user, $otherUserId) {
+                    $q->where('sender_id', $user->id)->where('receiver_id', $otherUserId);
+                })->orWhere(function($q) use ($user, $otherUserId) {
+                    $q->where('sender_id', $otherUserId)->where('receiver_id', $user->id);
+                })->first();
+
+            if (!$msgReq) {
+                // Crear nueva petición
+                $msgReq = MsgRequest::create([
+                    'sender_id' => $user->id,
+                    'receiver_id' => $otherUserId,
+                    'status' => 'pending',
+                    'messages_count' => 1
+                ]);
+
+                // RF-080: Notificación de solicitud de mensaje
+                event(new UserGeneratedNotification(
+                    $otherUserId,
+                    'message_request',
+                    $user->nombre . ' te ha enviado una solicitud de mensaje.',
+                    'message_request',
+                    $msgReq->id,
+                    ['username' => $user->username]
+                ));
+
+            } else {
+                if ($msgReq->status === 'rejected') {
+                    return response()->json(['message' => 'No puedes enviar mensajes a este usuario.'], 403);
+                }
+
+                if ($msgReq->status === 'pending') {
+                    // Si yo envié el request
+                    if ($msgReq->sender_id === $user->id) {
+                        // RF-057 Max 2 msgs
+                        if ($msgReq->messages_count >= 2) {
+                            return response()->json(['message' => 'Ya enviaste el límite de 2 mensajes requeridos. Espera a que acepte tu solicitud.'], 403);
+                        }
+                        $msgReq->increment('messages_count');
+                    } else {
+                        // Si el otro usuario lo había enviado y yo respondo, se "autoacepta"
+                        $msgReq->status = 'accepted';
+                        $msgReq->accepted_at = now();
+                        $msgReq->save();
+                    }
+                }
+            }
+        }
+
+        // ================= CREACIÓN REAL ==================
+        $message = Message::create([
+            'conversation_id' => $conversationId,
+            'sender_id' => $user->id,
+            'contenido' => $request->contenido,
+            'reply_to_message_id' => $request->reply_to_message_id,
+            'tiene_multimedia' => $request->hasFile('media') ? true : false,
+        ]);
+
+        if ($request->hasFile('media')) {
+            foreach ($request->file('media') as $file) {
+                $path = $file->store('messages', 'public');
+                $isImg = in_array($file->getClientOriginalExtension(), ['jpeg','jpg','png','gif','webp']);
+                
+                MessageMedia::create([
+                    'message_id' => $message->id,
+                    'file_path' => $path,
+                    'type' => $isImg ? 'image' : 'video' // RF-059 solo foto/video sin voz
+                ]);
+            }
+        }
+
+        $conversation->update(['last_message_at' => now()]);
+
+        // RF-079: Notificación de nuevo mensaje (si no es una solicitud recién creada)
+        $isNewRequest = isset($msgReq) && $msgReq->status === 'pending' && $msgReq->messages_count === 1;
+        if (!$isNewRequest && $otherUserId !== $user->id) {
+            event(new UserGeneratedNotification(
+                $otherUserId,
+                'new_message',
+                $user->nombre . ' te ha enviado un mensaje.',
+                'message',
+                $message->id,
+                ['username' => $user->username, 'conversation_id' => $conversationId]
+            ));
+        }
+        
+        return response()->json([
+            'message' => 'Enviado correctamente',
+            'data' => [
+                'id' => $message->id,
+                'contenido' => $message->contenido,
+                'tiene_multimedia' => $message->tiene_multimedia,
+                'is_mine' => true,
+                'created_at' => $message->created_at->format('H:i'),
+            ]
+        ], 201);
+    }
+
+    /**
+     * RF-064 Editar Mensaje
+     */
+    public function editMessage(Request $request, $id)
+    {
+        $user = Auth::user();
+        $message = Message::findOrFail($id);
+
+        if ($message->sender_id !== $user->id) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $request->validate(['contenido' => 'required|string|max:2000']);
+        
+        // Si ya fue editado no guardamos "original" de nuevo para no perder el primer raw
+        if (!$message->editado) {
+            $message->contenido_original = $message->contenido;
+            $message->editado = true;
+        }
+
+        $message->contenido = $request->contenido;
+        $message->editado_at = now();
+        $message->save();
+
+        return response()->json(['message' => 'Mensaje editado correctamente', 'new_content' => $message->contenido]);
+    }
+
+    /**
+     * RF-063 Borrar Mensaje (Local vs Global)
+     */
+    public function deleteMessage(Request $request, $id)
+    {
+        $user = Auth::user();
+        $message = Message::findOrFail($id);
+        
+        $action = $request->input('action', 'for_me'); // 'for_all' or 'for_me'
+
+        // Si es for_me:
+        if ($action === 'for_me') {
+            $deletedBy = is_array($message->deleted_by) ? $message->deleted_by : [];
+            if (!in_array($user->id, $deletedBy)) {
+                $deletedBy[] = $user->id;
+                $message->deleted_by = $deletedBy;
+                $message->save();
+            }
+            return response()->json(['message' => 'Mensaje eliminado para ti']);
+        }
+
+        // Si es for_all:
+        if ($action === 'for_all') {
+            if ($message->sender_id !== $user->id) {
+                return response()->json(['message' => 'Solo puedes eliminar para todos los mensajes que has enviado.'], 403);
+            }
+            // Si el otro usuario ya lo vio, Laravel puede o no restringirlo. "Eliminar para ambos si aun no lo ha visto".
+            if ($message->leido) {
+                return response()->json(['message' => 'No puedes eliminar este mensaje para todos porque ya fue leído.'], 400);
+            }
+
+            $message->deleted_for_all_at = now();
+            // Limpieza fisica de media (opcional dependiendo politicas de retencion)
+            foreach($message->media as $m) {
+                Storage::disk('public')->delete($m->file_path);
+            }
+            $message->save();
+
+            return response()->json(['message' => 'Mensaje eliminado para todos']);
+        }
+
+        return response()->json(['message' => 'Acción inválida'], 400);
+    }
+
+    /**
+     * =============================================
+     * 5. SOLICITUDES DE MENSAJES (RF-058, RF-072)
+     * =============================================
+     */
+    public function getRequests(Request $request)
+    {
+        $user = Auth::user();
+
+        // Solicitudes recibidas en pending
+        $requests = MsgRequest::where('receiver_id', $user->id)
+            ->where('status', 'pending')
+            ->with(['sender:id,nombre,apellidos,username,foto'])
+            ->get();
+
+        $baseUrl = config('app.url');
+
+        $formatted = $requests->map(function($req) use ($baseUrl) {
+            return [
+                'id' => $req->id,
+                'messages_count' => $req->messages_count,
+                'sender' => [
+                    'id' => $req->sender->id,
+                    'nombre' => $req->sender->nombre,
+                    'apellidos' => $req->sender->apellidos ?? '',
+                    'foto' => $req->sender->foto ? $baseUrl . '/storage/' . $req->sender->foto : null,
+                ]
+            ];
+        });
+
+        return response()->json(['message_requests' => $formatted]);
+    }
+
+    public function acceptRequest($id)
+    {
+        $user = Auth::user();
+        $req = MsgRequest::findOrFail($id);
+
+        if ($req->receiver_id !== $user->id) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $req->status = 'accepted';
+        $req->accepted_at = now();
+        $req->save();
+
+        return response()->json(['message' => 'Solicitud aceptada. Ahora pueden comunicarse.']);
+    }
+
+    public function rejectRequest($id)
+    {
+        $user = Auth::user();
+        $req = MsgRequest::findOrFail($id);
+
+        if ($req->receiver_id !== $user->id) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $req->status = 'rejected';
+        $req->rejected_at = now();
+        $req->save();
+
+        return response()->json(['message' => 'Solicitud rechazada.']);
+    }
+
 }

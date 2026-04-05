@@ -1,0 +1,342 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MarketplaceProduct;
+use App\Models\MarketplaceProductImage;
+use App\Models\MarketplaceProductView;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class MarketplaceController extends Controller
+{
+    /**
+     * Obtener todos los productos (RF-127, RF-129, RF-140)
+     */
+    public function index(Request $request)
+    {
+        $userId = Auth::id();
+        $query = MarketplaceProduct::available()->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category']);
+
+        // Filtrar por categoría
+        if ($request->has('category_id') && $request->category_id != '') {
+            $query->byCategory($request->category_id);
+        }
+
+        // Búsqueda simple adicional en listado
+        if ($request->has('search') && $request->search != '') {
+            $searchTerm = $request->search;
+            $query->where(function($q) use ($searchTerm) {
+                $q->where('titulo', 'LIKE', "%{$searchTerm}%")
+                  ->orWhere('descripcion', 'LIKE', "%{$searchTerm}%");
+            });
+        }
+
+        // Ordenar (RF-140)
+        $orderBy = $request->input('order_by', 'recientes');
+        switch ($orderBy) {
+            case 'populares':
+                $query->popular();
+                break;
+            case 'precio_asc':
+                $query->byPrice('asc');
+                break;
+            case 'precio_desc':
+                $query->byPrice('desc');
+                break;
+            case 'recientes':
+            default:
+                $query->recent();
+                break;
+        }
+
+        $products = $query->paginate(20);
+        $baseUrl = config('app.url');
+
+        $formatted = $products->through(function($p) use ($userId, $baseUrl) {
+            return $this->formatProductSummary($p, $userId, $baseUrl);
+        });
+
+        return response()->json($formatted);
+    }
+
+    /**
+     * Mis productos (RF-128)
+     */
+    public function myProducts(Request $request)
+    {
+        $userId = Auth::id();
+        $products = MarketplaceProduct::byUser($userId)
+            ->with(['category', 'images'])
+            ->recent()
+            ->paginate(20);
+
+        $baseUrl = config('app.url');
+        $formatted = $products->through(function($p) use ($userId, $baseUrl) {
+            return $this->formatProductSummary($p, $userId, $baseUrl);
+        });
+
+        return response()->json($formatted);
+    }
+
+    /**
+     * Ver detalles completos de producto (Suma vista RF-139)
+     */
+    public function show($id)
+    {
+        $userId = Auth::id();
+        $product = MarketplaceProduct::with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category', 'questions.user', 'reviews.user'])
+            ->findOrFail($id);
+
+        // Si no es el autor registrar vista (prevenir spam básico)
+        if ($product->user_id !== $userId) {
+            $viewed = MarketplaceProductView::where('product_id', $product->id)
+                ->where('user_id', $userId)
+                ->where('created_at', '>=', now()->subHours(24))
+                ->exists();
+
+            if (!$viewed) {
+                MarketplaceProductView::create([
+                    'product_id' => $product->id,
+                    'user_id' => $userId,
+                    'ip_address' => request()->ip()
+                ]);
+                $product->incrementViews();
+            }
+        }
+
+        $baseUrl = config('app.url');
+
+        return response()->json([
+            'id' => $product->id,
+            'titulo' => $product->titulo,
+            'descripcion' => $product->descripcion,
+            'precio' => $product->precio,
+            'moneda' => $product->moneda,
+            'tipo' => $product->tipo,
+            'estado' => $product->estado,
+            'condicion' => $product->condicion,
+            'ubicacion' => $product->ubicacion,
+            'vistas' => $product->vistas,
+            'is_mine' => $product->user_id === $userId,
+            'created_at' => $product->created_at->diffForHumans(),
+            'category' => $product->category->nombre,
+            'is_favorited' => $product->isFavoritedBy($userId),
+            'images' => $product->images->sortBy('orden')->map(function($img) use ($baseUrl) {
+                return [
+                    'id' => $img->id,
+                    'url' => $baseUrl . '/storage/' . $img->imagen_url
+                ];
+            })->values(),
+            'seller' => [
+                'id' => $product->user->id,
+                'nombre' => $product->user->nombre,
+                'apellidos' => $product->user->apellidos ?? '',
+                'username' => $product->user->username,
+                'foto' => $product->user->foto ? $baseUrl . '/storage/' . $product->user->foto : null,
+                'carrera' => $product->user->carrera->nombre ?? '',
+                'rating' => round($product->getSellerRating(), 1), // RF-134
+                'total_reviews' => $product->getSellerReviewsCount(),
+                // Insignia confiable: +3 reviews, rating > 4 (RF-141)
+                'is_trusted' => $product->getSellerReviewsCount() >= 3 && $product->getSellerRating() >= 4.0
+            ],
+            // Preguntas incluidas por simplicidad
+            'questions' => $product->questions->map(function($q) use ($baseUrl) {
+                return [
+                    'id' => $q->id,
+                    'pregunta' => $q->pregunta,
+                    'respuesta' => $q->respuesta,
+                    'created_at' => $q->created_at->diffForHumans(),
+                    'answered_at' => $q->answered_at ? \Carbon\Carbon::parse($q->answered_at)->diffForHumans() : null,
+                    'author' => [
+                        'username' => $q->user->username,
+                        'nombre' => $q->user->nombre,
+                        'foto' => $q->user->foto ? $baseUrl . '/storage/' . $q->user->foto : null,
+                    ]
+                ];
+            })
+        ]);
+    }
+
+    /**
+     * Crear producto (RF-119 a RF-123)
+     */
+    public function store(Request $request)
+    {
+        $user = Auth::user();
+
+        if ($user->rol_id !== 3) {
+            return response()->json(['message' => 'Función exclusiva de estudiantes'], 403);
+        }
+
+        $request->validate([
+            'titulo' => 'required|string|max:150',
+            'descripcion' => 'required|string|max:1000',
+            'precio' => 'required|numeric|min:0',
+            'moneda' => 'nullable|string|size:3',
+            'category_id' => 'required|exists:marketplace_categories,id',
+            'tipo' => 'required|in:producto,servicio',
+            'condicion' => 'nullable|in:nuevo,usado_como_nuevo,usado_bueno,usado_aceptable',
+            'ubicacion' => 'nullable|string|max:100',
+            'imagenes' => 'required|array|min:1|max:4', // RF-120
+            'imagenes.*' => 'image|mimes:jpeg,png,jpg,webp|max:5120',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            $product = MarketplaceProduct::create([
+                'user_id' => $user->id,
+                'titulo' => $request->titulo,
+                'descripcion' => $request->descripcion,
+                'precio' => $request->precio,
+                'moneda' => $request->moneda ?? 'MXN',
+                'category_id' => $request->category_id,
+                'tipo' => $request->tipo,
+                'estado' => 'disponible',
+                'condicion' => $request->condicion,
+                'ubicacion' => $request->ubicacion,
+                'vistas' => 0,
+            ]);
+
+            if ($request->hasFile('imagenes')) {
+                foreach ($request->file('imagenes') as $index => $imagen) {
+                    $path = $imagen->store('marketplace', 'public');
+                    MarketplaceProductImage::create([
+                        'product_id' => $product->id,
+                        'imagen_url' => $path,
+                        'orden' => $index
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'message' => 'Publicación creada exitosamente',
+                'product_id' => $product->id
+            ], 201);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error', 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Editar producto (RF-125)
+     */
+    public function update(Request $request, $id)
+    {
+        $product = MarketplaceProduct::findOrFail($id);
+
+        if ($product->user_id !== Auth::id()) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $request->validate([
+            'titulo' => 'sometimes|string|max:150',
+            'descripcion' => 'sometimes|string|max:1000',
+            'precio' => 'sometimes|numeric|min:0',
+            'moneda' => 'sometimes|string|size:3',
+            'category_id' => 'sometimes|exists:marketplace_categories,id',
+            'tipo' => 'sometimes|in:producto,servicio',
+            'condicion' => 'nullable|in:nuevo,usado_como_nuevo,usado_bueno,usado_aceptable',
+            'ubicacion' => 'nullable|string|max:100',
+            // La actualización de imágenes es más compleja y requeriría endpoints separados o lógica de reemplazo. Asumiremos por ahora actualización de texto.
+        ]);
+
+        $product->update($request->only([
+            'titulo', 'descripcion', 'precio', 'moneda', 'category_id', 'tipo', 'condicion', 'ubicacion'
+        ]));
+
+        return response()->json(['message' => 'Publicación actualizada', 'product' => $product]);
+    }
+
+    /**
+     * Borrar producto (RF-126)
+     */
+    public function destroy($id)
+    {
+        $product = MarketplaceProduct::findOrFail($id);
+
+        if ($product->user_id !== Auth::id()) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // Soft deletes se hará automático por el modelo
+        $product->delete();
+
+        return response()->json(['message' => 'Publicación eliminada correctamente']);
+    }
+
+    /**
+     * Cambiar estado vendido/disponible (RF-124)
+     */
+    public function toggleStatus(Request $request, $id)
+    {
+        $product = MarketplaceProduct::findOrFail($id);
+
+        if ($product->user_id !== Auth::id()) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $nuevoEstado = $product->estado === 'disponible' ? 'vendido' : 'disponible';
+        $product->update(['estado' => $nuevoEstado]);
+
+        return response()->json(['message' => 'Estado cambiado a ' . $nuevoEstado, 'estado' => $nuevoEstado]);
+    }
+
+    /**
+     * Alternar favorito (RF-131)
+     */
+    public function toggleFavorite($id)
+    {
+        $product = MarketplaceProduct::findOrFail($id);
+        $userId = Auth::id();
+
+        if ($product->favorites()->where('user_id', $userId)->exists()) {
+            $product->favorites()->detach($userId);
+            $isFavorited = false;
+        } else {
+            $product->favorites()->attach($userId);
+            $isFavorited = true;
+        }
+
+        return response()->json([
+            'message' => $isFavorited ? 'Añadido a favoritos' : 'Removido de favoritos',
+            'is_favorited' => $isFavorited
+        ]);
+    }
+
+    /**
+     * Helper formatting
+     */
+    private function formatProductSummary($p, $userId, $baseUrl)
+    {
+        return [
+            'id' => $p->id,
+            'titulo' => $p->titulo,
+            'descripcion' => \Illuminate\Support\Str::limit($p->descripcion, 80),
+            'precio' => $p->precio,
+            'moneda' => $p->moneda,
+            'tipo' => $p->tipo,
+            'estado' => $p->estado,
+            'vistas' => $p->vistas,
+            'created_at' => $p->created_at->diffForHumans(),
+            'category' => $p->category->nombre ?? '',
+            'seller' => [
+                'id' => $p->user->id,
+                'nombre' => $p->user->nombre,
+                'username' => $p->user->username,
+                'carrera' => $p->user->carrera->nombre ?? '',
+            ],
+            'images' => $p->images->sortBy('orden')->map(function($img) use ($baseUrl) {
+                return $baseUrl . '/storage/' . $img->imagen_url;
+            })->values(),
+            'is_favorited' => $p->isFavoritedBy($userId),
+            'is_mine' => $p->user_id === $userId,
+        ];
+    }
+}

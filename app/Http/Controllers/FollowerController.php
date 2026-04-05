@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Events\UserGeneratedNotification;
 
 class FollowerController extends Controller
 {
@@ -59,6 +60,43 @@ class FollowerController extends Controller
             'follower_id' => $currentUser->id,
             'followed_id' => $userId
         ]);
+
+        // RF-074: Disparar notificación de nuevo seguidor
+        event(new UserGeneratedNotification(
+            $userId, 
+            'new_follower', 
+            $currentUser->nombre . ' ' . $currentUser->apellidos . ' ha comenzado a seguirte.', 
+            'user', 
+            $currentUser->id, 
+            ['username' => $currentUser->username] 
+        ));
+
+        // Verificar si ahora son amigos mutuos (RF-082)
+        $isFollowedBy = Follower::where('follower_id', $userId)
+            ->where('followed_id', $currentUser->id)
+            ->exists();
+
+        if ($isFollowedBy) {
+            // Disparar a AMBOS sobre amistad desbloqueada
+            event(new UserGeneratedNotification(
+                $userId,
+                'friendship_unlocked',
+                'Tú y ' . $currentUser->nombre . ' ahora son amigos mutuos.',
+                'user',
+                $currentUser->id,
+                ['username' => $currentUser->username]
+            ));
+
+            // Al notificarse a sí mismo es opcional o se muestra en un toast de app
+            event(new UserGeneratedNotification(
+                $currentUser->id,
+                'friendship_unlocked',
+                'Tú y ' . $userToFollow->nombre . ' ahora son amigos mutuos.',
+                'user',
+                $userId,
+                ['username' => $userToFollow->username]
+            ));
+        }
 
         return response()->json([
             'message' => 'Usuario seguido correctamente',
@@ -277,6 +315,74 @@ class FollowerController extends Controller
         return response()->json([
             'suggestions' => $result,
             'total' => $result->count()
+        ], 200);
+    }
+
+    /**
+     * Lista de amigos (seguimiento mutuo) (SOLO ESTUDIANTES)
+     */
+    public function friends(Request $request, $userId = null)
+    {
+        $currentUser = Auth::user();
+
+        if ($currentUser->rol_id !== 3) {
+            return response()->json([
+                'users' => [],
+                'message' => 'Esta función solo está disponible para estudiantes'
+            ], 200);
+        }
+
+        $targetUserId = $userId ?? $currentUser->id;
+
+        $targetUser = User::where('id', $targetUserId)->where('rol_id', 3)->first();
+
+        if (!$targetUser) {
+            return response()->json(['users' => [], 'message' => 'Usuario no encontrado'], 404);
+        }
+
+        $followingIds = DB::table('followers')->where('follower_id', $targetUserId)->pluck('followed_id')->toArray();
+        $followersIds = DB::table('followers')->where('followed_id', $targetUserId)->pluck('follower_id')->toArray();
+        
+        $friendIds = array_intersect($followingIds, $followersIds);
+
+        $friends = User::whereIn('id', $friendIds)
+            ->where('estado', 'activo')
+            ->where('rol_id', 3)
+            ->with('profile')
+            ->get()
+            ->map(function($user) {
+                return [
+                    'id' => $user->id,
+                    'nombre' => $user->nombre,
+                    'apellidos' => $user->apellidos,
+                    'username' => $user->username,
+                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'genero' => $user->profile->genero ?? null,
+                    'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
+                ];
+            });
+
+        return response()->json(['users' => $friends], 200);
+    }
+
+    /**
+     * Estado de amistad (SOLO ESTUDIANTES)
+     */
+    public function friendStatus(Request $request, $userId)
+    {
+        $currentUser = Auth::user();
+
+        if ($currentUser->rol_id !== 3) {
+            return response()->json(['is_friend' => false], 200);
+        }
+
+        $isFollowing = Follower::where('follower_id', $currentUser->id)->where('followed_id', $userId)->exists();
+        $isFollowed = Follower::where('follower_id', $userId)->where('followed_id', $currentUser->id)->exists();
+
+        return response()->json([
+            'is_friend' => $isFollowing && $isFollowed,
+            'is_following' => $isFollowing,
+            'is_followed' => $isFollowed
         ], 200);
     }
 }

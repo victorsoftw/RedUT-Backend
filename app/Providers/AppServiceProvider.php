@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Observers\UserObserver;
 use App\Models\GlobalMessage;
 use App\Observers\GlobalMessageObserver;
+use App\Events\UserGeneratedNotification;
+use App\Listeners\SaveNotificationListener;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,5 +36,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Verified::class, function ($event) {
             (new GenerateMatriculaAfterVerification())->handle($event);
         });
+
+        // Registrar listener global para las notificaciones
+        Event::listen(UserGeneratedNotification::class, SaveNotificationListener::class);
     }
 }
