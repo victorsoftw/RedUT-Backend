@@ -176,33 +176,45 @@ class MarketplaceController extends Controller
             'descripcion' => 'required|string|max:1000',
             'precio' => 'required|numeric|min:0',
             'moneda' => 'nullable|string|size:3',
-            'category_id' => 'required|exists:marketplace_categories,id',
-            'tipo' => 'required|in:producto,servicio',
+            'categoria' => 'required|string',
+            'tipo' => 'nullable|in:producto,servicio',
             'condicion' => 'nullable|in:nuevo,usado_como_nuevo,usado_bueno,usado_aceptable',
             'ubicacion' => 'nullable|string|max:100',
-            'imagenes' => 'required|array|min:1|max:4', // RF-120
-            'imagenes.*' => 'image|mimes:jpeg,png,jpg,webp|max:5120',
+            'fotos' => 'required|array|min:1|max:4', // RF-120
+            'fotos.*' => 'image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         DB::beginTransaction();
 
         try {
+            // Mapeo de categoría del frontend a la DB
+            $categoriaFront = $request->categoria;
+            $catNombre = 'Otros'; // default
+            if ($categoriaFront === 'Tecnología') $catNombre = 'Electrónica y Software';
+            if ($categoriaFront === 'Libros') $catNombre = 'Material Escolar / Apuntes';
+            if ($categoriaFront === 'Ropa') $catNombre = 'Ropa y Calzado';
+            if ($categoriaFront === 'Hogar') $catNombre = 'Servicios Generales';
+            if ($categoriaFront === 'Servicios') $catNombre = 'Tutorías y Asesorías';
+            
+            $dbCat = \DB::table('marketplace_categories')->where('nombre', 'like', "%$catNombre%")->first();
+            $categoryId = $dbCat ? $dbCat->id : 1;
+
             $product = MarketplaceProduct::create([
                 'user_id' => $user->id,
                 'titulo' => $request->titulo,
                 'descripcion' => $request->descripcion,
                 'precio' => $request->precio,
                 'moneda' => $request->moneda ?? 'MXN',
-                'category_id' => $request->category_id,
-                'tipo' => $request->tipo,
+                'category_id' => $categoryId,
+                'tipo' => $request->tipo ?? 'producto',
                 'estado' => 'disponible',
                 'condicion' => $request->condicion,
                 'ubicacion' => $request->ubicacion,
                 'vistas' => 0,
             ]);
 
-            if ($request->hasFile('imagenes')) {
-                foreach ($request->file('imagenes') as $index => $imagen) {
+            if ($request->hasFile('fotos')) {
+                foreach ($request->file('fotos') as $index => $imagen) {
                     $path = $imagen->store('marketplace', 'public');
                     MarketplaceProductImage::create([
                         'product_id' => $product->id,

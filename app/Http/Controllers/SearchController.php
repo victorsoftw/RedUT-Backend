@@ -24,7 +24,7 @@ class SearchController extends Controller
             return response()->json(['users' => []], 200);
         }
 
-        $users = User::where('rol_id', 3)
+        $users = User::where('rol_id', 4)
             ->where('estado', 'activo')
             ->where('id', '!=', Auth::id());
 

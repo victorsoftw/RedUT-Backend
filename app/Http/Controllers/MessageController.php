@@ -25,7 +25,7 @@ class MessageController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3 || $user->isGraduated()) {
+        if ($user->rol_id !== 4 || $user->isGraduated()) {
             return response()->json(['conversations' => []], 403);
         }
 
@@ -123,7 +123,7 @@ class MessageController extends Controller
         $user = Auth::user();
         $search = $request->input('search', '');
 
-        $users = User::where('rol_id', 3)
+        $users = User::where('rol_id', 4)
             ->where('estado', 'activo')
             ->where('id', '!=', $user->id)
             ->where(function($q) use ($search) {
@@ -203,7 +203,7 @@ class MessageController extends Controller
     {
         $currentUser = Auth::user();
 
-        if ($currentUser->rol_id !== 3 || $currentUser->isGraduated()) {
+        if ($currentUser->rol_id !== 4 || $currentUser->isGraduated()) {
             return response()->json(['message' => 'No autorizado / cuenta finalizada'], 403);
         }
 
@@ -237,7 +237,7 @@ class MessageController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3 || $user->isGraduated()) {
+        if ($user->rol_id !== 4 || $user->isGraduated()) {
             return response()->json(['messages' => []], 403);
         }
 
@@ -305,7 +305,7 @@ class MessageController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3 || $user->isGraduated()) {
+        if ($user->rol_id !== 4 || $user->isGraduated()) {
             return response()->json(['message' => 'No autorizado'], 403);
         }
 

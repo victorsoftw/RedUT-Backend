@@ -17,7 +17,7 @@ class CommentController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             return response()->json(['comments' => [], 'message' => 'No autorizado'], 403);
         }
 
@@ -105,7 +105,7 @@ class CommentController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
@@ -169,7 +169,7 @@ class CommentController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             Log::info(' Usuario no es estudiante', ['user_id' => $user->id, 'rol' => $user->rol_id]);
             return response()->json(['message' => 'No autorizado'], 403);
         }
@@ -229,7 +229,7 @@ class CommentController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
@@ -291,7 +291,7 @@ class CommentController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             Log::info(' Usuario no es estudiante (reply)', ['user_id' => $user->id]);
             return response()->json(['message' => 'No autorizado'], 403);
         }

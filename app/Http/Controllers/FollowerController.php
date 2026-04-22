@@ -19,7 +19,7 @@ class FollowerController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes pueden seguir
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'message' => 'Esta función solo está disponible para estudiantes'
             ], 403);
@@ -27,7 +27,7 @@ class FollowerController extends Controller
 
         // VALIDACIÓN: Solo se puede seguir a estudiantes
         $userToFollow = User::where('id', $userId)
-            ->where('rol_id', 3)
+            ->where('rol_id', 4)
             ->where('estado', 'activo')
             ->first();
 
@@ -112,7 +112,7 @@ class FollowerController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes pueden dejar de seguir
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'message' => 'Esta función solo está disponible para estudiantes'
             ], 403);
@@ -142,7 +142,7 @@ class FollowerController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'following' => false,
                 'message' => 'Esta función solo está disponible para estudiantes'
@@ -166,7 +166,7 @@ class FollowerController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'users' => [],
                 'message' => 'Esta función solo está disponible para estudiantes'
@@ -177,7 +177,7 @@ class FollowerController extends Controller
 
         // VALIDACIÓN: Solo estudiantes pueden ser consultados
         $targetUser = User::where('id', $targetUserId)
-            ->where('rol_id', 3)
+            ->where('rol_id', 4)
             ->first();
 
         if (!$targetUser) {
@@ -189,7 +189,7 @@ class FollowerController extends Controller
 
         $following = $targetUser->following()
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // SOLO ESTUDIANTES
+            ->where('rol_id', 4) // SOLO ESTUDIANTES
             ->with('profile')
             ->get()
             ->map(function($user) {
@@ -215,7 +215,7 @@ class FollowerController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'users' => [],
                 'message' => 'Esta función solo está disponible para estudiantes'
@@ -226,7 +226,7 @@ class FollowerController extends Controller
 
         // VALIDACIÓN: Solo estudiantes pueden ser consultados
         $targetUser = User::where('id', $targetUserId)
-            ->where('rol_id', 3)
+            ->where('rol_id', 4)
             ->first();
 
         if (!$targetUser) {
@@ -238,7 +238,7 @@ class FollowerController extends Controller
 
         $followers = $targetUser->followers()
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // SOLO ESTUDIANTES
+            ->where('rol_id', 4) // SOLO ESTUDIANTES
             ->with('profile')
             ->get()
             ->map(function($user) {
@@ -264,7 +264,7 @@ class FollowerController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'suggestions' => [],
                 'message' => 'Las sugerencias solo están disponibles para estudiantes'
@@ -284,7 +284,7 @@ class FollowerController extends Controller
         // SUGERENCIAS ULTRA ESTRICTAS
         $suggestions = User::query()
             ->whereNotIn('id', $excludeIds)
-            ->where('rol_id', 3) // SOLO ESTUDIANTES
+            ->where('rol_id', 4) // SOLO ESTUDIANTES
             ->where('estado', 'activo')
             ->whereNotNull('carrera_id')
             ->where('carrera_id', $currentUser->carrera_id)
@@ -295,7 +295,7 @@ class FollowerController extends Controller
 
         // Double-check
         $suggestions = $suggestions->filter(function($user) {
-            return $user->rol_id === 3;
+            return $user->rol_id === 4;
         });
 
         $result = $suggestions->map(function($user) {
@@ -325,7 +325,7 @@ class FollowerController extends Controller
     {
         $currentUser = Auth::user();
 
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'users' => [],
                 'message' => 'Esta función solo está disponible para estudiantes'
@@ -334,7 +334,7 @@ class FollowerController extends Controller
 
         $targetUserId = $userId ?? $currentUser->id;
 
-        $targetUser = User::where('id', $targetUserId)->where('rol_id', 3)->first();
+        $targetUser = User::where('id', $targetUserId)->where('rol_id', 4)->first();
 
         if (!$targetUser) {
             return response()->json(['users' => [], 'message' => 'Usuario no encontrado'], 404);
@@ -347,7 +347,7 @@ class FollowerController extends Controller
 
         $friends = User::whereIn('id', $friendIds)
             ->where('estado', 'activo')
-            ->where('rol_id', 3)
+            ->where('rol_id', 4)
             ->with('profile')
             ->get()
             ->map(function($user) {
@@ -372,7 +372,7 @@ class FollowerController extends Controller
     {
         $currentUser = Auth::user();
 
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json(['is_friend' => false], 200);
         }
 

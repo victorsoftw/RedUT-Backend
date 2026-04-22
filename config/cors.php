@@ -25,7 +25,10 @@ return [
         'https://ad74-189-178-119-50.ngrok-free.app',    
     ],
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '#^https?://.*\.ngrok-free\.app$#',
+        '#^https?://.*\.ngrok-free\.dev$#',
+    ],
 
     'allowed_headers' => ['*'],
 

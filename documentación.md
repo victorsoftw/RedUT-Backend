@@ -524,30 +524,83 @@ NO tienen acceso al panel de administración, pero tampoco a la parte de estudia
 
 Modulo 1: AUTENTICACIÓN Y ACCESO
 ID	Requerimiento	Estado	Nota
-RF-168	Iniciar sesión con credenciales de coordinador	No implementado	Serán dados de alta desde el panel de administración con su correo personal y una contraseña
-RF-169	Pedir código de verificación del email que se le envía al intentar iniciar sesión	No implementado	
-RF-170	Acceder al panel de coordinador	No implementado	
-RF-171	Recuperar contraseña(olvide mi contraseña)	No implementado	
-RF-172	Cerrar sesión	No implementado	
+RF-170	Iniciar sesión con credenciales de coordinador	No implementado	Serán dados de alta desde el panel de administración con su correo personal y una contraseña
+RF-171	Pedir código de verificación del email que se le envía al intentar iniciar sesión	No implementado	
+RF-172	Acceder al panel de coordinador	No implementado	
+RF-173	Recuperar contraseña(olvide mi contraseña)	No implementado	
+RF-174	Cerrar sesión	No implementado	
+
 
 
 Modulo 2: GESTIÓN DE EVENTOS
 ID	Requerimiento	Estado	Nota
-RF-173	Crear nuevo evento universitario	No implementado	
-RF-174	Establecer título del evento	No implementado	
-RF-175	Establecer descripción completa del evento	No implementado	
-RF-176	Establecer fecha y hora del evento	No implementado	Será nulo, se puede integrar en descripción
-RF-177	Establecer lugar/ubicación del evento	No implementado	Será nulo, se puede integrar en descripción
-RF-178	Seleccionar categoría del evento (académico, cultural, deportivo, social)	No implementado	
-RF-179	Subir imágenes adicionales del evento (máx 4)	No implementado	
-RF-180	Adjuntar pdf o archivos	No implementado	Será null(opcional)
-RF-181	Publicar evento inmediatamente	No implementado	
-RF-182	Editar evento publicado(solo los creados por mí)	No implementado	
-RF-183	Eliminar evento publicado (solo los creados por mí)	No implementado	
-RF-184	Ver lista completa de TODOS los eventos (con filtros). Solo se pueden editar/eliminar los propios	No implementado	
-RF-185	Responder comentarios de los estudiantes en los eventos publicados	No implementado	
-RF-186	Los estudiantes pueden reaccionar a eventos. Los estudiantes pueden dar reacciones (emojis) a los eventos publicados, similar a las publicaciones		
-RF-187	Los estudiantes pueden comentar en eventos. Los estudiantes pueden dejar comentarios en los eventos publicados	No implementado	
-RF-188	Ver todos los eventos (panel completo). El coordinador puede ver una lista de TODOS los eventos creados por cualquier coordinador. Solo puede editar/eliminar los propios	No implementado	
-RF-189	Notificación de nuevo evento. Todos los estudiantes activos reciben una notificación automática cuando se publica un nuevo evento	No implementado	
-RF-190	Filtrar eventos en el panel. El coordinador puede filtrar eventos por fecha, categoría, estado y creador	No implementado	
+RF-176	Crear nuevo evento universitario	No implementado	
+RF-177	Establecer título del evento	No implementado	
+RF-178	Establecer descripción completa del evento	No implementado	
+RF-179	Establecer fecha y hora del evento	No implementado	Será nulo, se puede integrar en descripción
+RF-180	Establecer lugar/ubicación del evento	No implementado	Será nulo, se puede integrar en descripción
+RF-181	Seleccionar categoría del evento (académico, cultural, deportivo, social)	No implementado	
+RF-182	Subir imágenes adicionales del evento (máx 20 img)	No implementado	
+RF-183	Adjuntar pdf o archivos	No implementado	Será null(opcional)
+RF-184	Publicar evento inmediatamente	No implementado	
+RF-185	Editar evento publicado(solo los creados por mí)	No implementado	
+RF-186	Eliminar evento publicado (solo los creados por mí)	No implementado	
+RF-187	Ver lista completa de TODOS los eventos (con filtros). Solo se pueden editar/eliminar los propios	No implementado	
+RF-188	Responder comentarios de los estudiantes en los eventos publicados	No implementado	
+RF-189	Los estudiantes pueden reaccionar a eventos. Los estudiantes pueden dar reacciones (emojis) a los eventos publicados, similar a las publicaciones		
+RF-190	Los estudiantes pueden comentar en eventos. Los estudiantes pueden dejar comentarios en los eventos publicados	No implementado	
+RF-191	Ver todos los eventos (panel completo). El coordinador puede ver una lista de TODOS los eventos creados por cualquier coordinador. Solo puede editar/eliminar los propios	No implementado	
+RF-192	Notificación de nuevo evento. Todos los estudiantes activos reciben una notificación automática cuando se publica un nuevo evento	No implementado	
+RF-193	Filtrar eventos en el panel. El coordinador puede filtrar eventos por fecha, categoría, estado y creador	No implementado	
+
+
+
+Modulo 3: GESTIÓN DE NOTICIAS Y ANUNCIOS
+ID	Requerimiento	Estado	Nota
+RF-194	Elegir categoría anuncio o noticia al crear una	No implementado	
+RF-195	Establecer título de la noticia o anunció 	No implementado	
+RF-196	Escribir contenido completo de la noticia o anunció 	No implementado	
+RF-197	Subir imágenes a la noticia o anunció 	No implementado	
+RF-198	Adjuntar pdf o archivos a la noticia o anunció 	No implementado	
+RF-199	Publicar noticia o anuncio inmediatamente	No implementado	
+RF-200	Editar noticia o anuncio publicada	No implementado	
+RF-201	Eliminar noticia o anuncio publicada	No implementado	
+RF-203	Ver lista de todas las noticias que he creado	No implementado	
+RF-204	Responder comentarios de los estudiantes en las noticias o anuncios publicados 	No implementado	
+RF-205	Ver todas las noticias/anuncios (panel completo)		
+RF-206	Notificación automática al publicar		
+RF-207	Filtrar noticias/anuncios		
+RF-208	Límite imágenes según tipo		
+RF-209	Prioridad anuncios urgentes		
+RF-210	Límite imágenes eventos, Max 20 imágenes		
+
+
+Modulo 4: ESTADÍSTICAS DE MIS PUBLICACIONES
+ID	Requerimiento	Estado	Nota
+RF-211	Ver resumen de mis publicaciones (total eventos + noticias)	No implementado	
+RF-212	Ver total de vistas en mis eventos	No implementado	
+RF-213	Ver total de vistas en mis noticias o anuncios	No implementado	
+RF-214	Ver total de interacciones en los eventos 	No implementado	
+RF-215	Ver total de interacciones en mis noticias o anuncios 	No implementado	
+RF-216	Ver mis eventos más populares	No implementado	
+RF-217	Ver mis noticias o anuncios más populares	No implementado	
+
+
+Modulo: 5: PERFIL
+ID	Requerimiento	Estado	Nota
+RF-218	Ver mi perfil de coordinador	No implementado	
+RF-219	Editar mi nombre y foto de perfil	No implementado	
+RF-220	Ver historial de mis publicaciones	No implementado	
+RF-221	Cambiar contraseña	No implementado	
+RF-222	Ver mis notificaciones de coordinador	No implementado	
+
+
+Módulo 6: SEGURIDAD Y CUENTA
+ID8	Requerimiento	Estado	Nota
+RF-223	Iniciar sesión con credenciales de administrador	No implementado	
+RF-124	Acceder al panel de administración	No implementado	
+RF-125	Cambiar mi contraseña	No implementado	
+RF-126	Cerrar sesión	No implementado	
+RF-127	Verificación en dos pasos: pedir código de verificación enviado al correo del administrador	No implementado	
+RF-228	Recuperar contraseña en caso de haber olvidado	No implementado	
+

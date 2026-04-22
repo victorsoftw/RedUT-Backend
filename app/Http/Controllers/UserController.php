@@ -23,7 +23,7 @@ class UserController extends Controller
         $currentUser = Auth::user();
 
         // VALIDACIÓN: Solo estudiantes pueden buscar
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'users' => [],
                 'message' => 'La búsqueda solo está disponible para estudiantes'
@@ -32,7 +32,7 @@ class UserController extends Controller
 
         $users = User::where('id', '!=', $currentUser->id)
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // SOLO ESTUDIANTES
+            ->where('rol_id', 4) // SOLO ESTUDIANTES
             ->whereNotNull('carrera_id') // QUE TENGAN CARRERA
             ->where(function($q) use ($query) {
                 $q->where('nombre', 'LIKE', "%{$query}%")
@@ -70,7 +70,7 @@ class UserController extends Controller
         $currentUser = Auth::user();
         
         // VALIDACIÓN: Solo estudiantes pueden ver sugerencias
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'suggestions' => [],
                 'message' => 'Las sugerencias solo están disponibles para estudiantes'
@@ -91,7 +91,7 @@ class UserController extends Controller
         // QUERY CON FILTROS ULTRA ESTRICTOS
         $suggestions = User::query()
             ->whereNotIn('id', $excludeIds)
-            ->where('rol_id', 3) // SOLO ESTUDIANTES (NO 1, NO 2)
+            ->where('rol_id', 4) // SOLO ESTUDIANTES (NO 1, NO 2)
             ->where('estado', 'activo')
             ->whereNotNull('carrera_id') // QUE TENGAN CARRERA
             ->where('carrera_id', $currentUser->carrera_id) // MISMA CARRERA
@@ -102,7 +102,7 @@ class UserController extends Controller
         
         // VERIFICACIÓN ADICIONAL (por si acaso)
         $suggestions = $suggestions->filter(function($user) {
-            return $user->rol_id === 3; // Double-check
+            return $user->rol_id === 4; // Double-check
         });
         
         $result = $suggestions->map(function($user) {
@@ -134,7 +134,7 @@ class UserController extends Controller
         $currentUser = Auth::user();
         
         // VALIDACIÓN: Solo estudiantes pueden ver seguidores
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'users' => [],
                 'message' => 'Esta función solo está disponible para estudiantes'
@@ -142,12 +142,12 @@ class UserController extends Controller
         }
         
         $user = User::where('id', $userId)
-            ->where('rol_id', 3) // Solo si el usuario es estudiante
+            ->where('rol_id', 4) // Solo si el usuario es estudiante
             ->firstOrFail();
         
         $followers = $user->followers()
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // SOLO ESTUDIANTES
+            ->where('rol_id', 4) // SOLO ESTUDIANTES
             ->with('profile')
             ->get()
             ->map(function($follower) {
@@ -173,7 +173,7 @@ class UserController extends Controller
         $currentUser = Auth::user();
         
         // VALIDACIÓN: Solo estudiantes pueden ver siguiendo
-        if ($currentUser->rol_id !== 3) {
+        if ($currentUser->rol_id !== 4) {
             return response()->json([
                 'users' => [],
                 'message' => 'Esta función solo está disponible para estudiantes'
@@ -181,12 +181,12 @@ class UserController extends Controller
         }
         
         $user = User::where('id', $userId)
-            ->where('rol_id', 3) // Solo si el usuario es estudiante
+            ->where('rol_id', 4) // Solo si el usuario es estudiante
             ->firstOrFail();
         
         $following = $user->following()
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // SOLO ESTUDIANTES
+            ->where('rol_id', 4) // SOLO ESTUDIANTES
             ->with('profile')
             ->get()
             ->map(function($followed) {
@@ -213,7 +213,7 @@ public function posts($userId)
 {
     $currentUser = Auth::user();
 
-    if ($currentUser->rol_id !== 3) {
+    if ($currentUser->rol_id !== 4) {
         return response()->json(['posts' => []], 403);
     }
 

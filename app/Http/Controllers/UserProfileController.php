@@ -304,7 +304,7 @@ class UserProfileController extends Controller
         
         $user = User::where('username', $username)
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // Solo estudiantes
+            ->whereIn('rol_id', [3, 4]) // Estudiantes y Coordinadores
             ->with([
                 'profile.actividadExtracurricular',
                 'profile.sentimentalStatus',

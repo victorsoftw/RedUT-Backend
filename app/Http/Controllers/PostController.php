@@ -19,7 +19,7 @@ class PostController extends Controller
     {
         $user = Auth::user();
         
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             return response()->json(['data' => [], 'current_page' => 1, 'last_page' => 1, 'total' => 0], 200);
         }
 
@@ -28,7 +28,7 @@ class PostController extends Controller
 
         $query = Post::with(['user.carrera', 'images'])
             ->withCount('likes')
-            ->whereHas('user', fn($q) => $q->where('rol_id', 3)->where('estado', 'activo'));
+            ->whereHas('user', fn($q) => $q->where('rol_id', 4)->where('estado', 'activo'));
 
         if ($filter === 'siguiendo') {
             $followingIds = DB::table('followers')->where('follower_id', $user->id)->pluck('followed_id')->toArray();
@@ -116,7 +116,7 @@ class PostController extends Controller
     public function store(Request $request)
     {
         $user = Auth::user();
-        if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+        if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
         $request->validate([
             'texto' => 'nullable|string|max:600',
@@ -226,7 +226,7 @@ class PostController extends Controller
     public function toggleLike($id)
     {
         $user = Auth::user();
-        if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+        if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
         $post = Post::findOrFail($id);
         $like = Like::where('post_id', $id)->where('user_id', $user->id)->first();
@@ -261,7 +261,7 @@ class PostController extends Controller
     public function react(Request $request, $id)
 {
     $user = Auth::user();
-    if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+    if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
     $request->validate(['emoji' => 'required|string|in:👍,❤️,😂,😮,😢,😡']);
 
@@ -328,7 +328,7 @@ class PostController extends Controller
         // Validar que el usuario existe y es estudiante activo
         $user = User::where('id', $userId)
             ->where('estado', 'activo')
-            ->where('rol_id', 3) // Solo estudiantes
+            ->where('rol_id', 4) // Solo estudiantes
             ->first();
 
         if (!$user) {
@@ -408,7 +408,7 @@ class PostController extends Controller
     public function getReactions($id)
     {
         $user = Auth::user();
-        if ($user->rol_id !== 3) return response()->json(['message' => 'No autorizado'], 403);
+        if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
         $post = Post::findOrFail($id);
 

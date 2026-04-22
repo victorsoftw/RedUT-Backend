@@ -269,7 +269,7 @@ class GlobalChatController extends Controller
      */
     public function onlineUsers()
     {
-        $count = User::where('rol_id', 3)
+        $count = User::where('rol_id', 4)
             ->where('is_online', true)
             ->where('last_seen_at', '>=', now()->subMinutes(5))
             ->count();
