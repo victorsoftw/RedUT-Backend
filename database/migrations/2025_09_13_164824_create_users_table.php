@@ -35,13 +35,13 @@ return new class extends Migration
             $table->foreignId('direccion_academica_id')->nullable()->constrained('direcciones_academicas')->nullOnDelete();
             // FK hacia su carrera que ya esta ligada a su direccion académica
             $table->foreignId('carrera_id')->constrained('carreras')->cascadeOnDelete();
-            $table->foreignId('rol_id')->default(3)->constrained('roles'); // estudiante por defecto
+            $table->foreignId('rol_id')->default(4)->constrained('roles'); // estudiante por defecto
             $table->year('anio_ingreso')->nullable();
              // campos académicos necesarios
             $table->date('fecha_ingreso')->nullable();
             $table->date('fecha_graduacion_esperada')->nullable();
             $table->integer('duracion_plan_meses')->nullable();
-            $table->enum('nivel_actual', ['TSU', 'Ingeniería', 'Licenciatura'])->default('TSU');
+            $table->enum('nivel_actual', ['TSU', 'Ingeniería', 'Licenciatura']);
 
             $table->string('foto')->nullable();
             $table->enum('estado', ['activo', 'inactivo', 'egresado', 'baja'])->default('activo');

@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->string('texto', 600)->nullable(); // Permitir NULL para publicaciones con puro texto, sin imagenes
             $table->boolean('tiene_video')->default(false);
+            $table->enum('estado', ['activo', 'oculto'])->default('activo');
             $table->timestamps();
         });
     }

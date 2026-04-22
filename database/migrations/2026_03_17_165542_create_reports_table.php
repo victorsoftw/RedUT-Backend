@@ -33,7 +33,22 @@ return new class extends Migration
             $table->text('descripcion')->nullable();
             $table->text('motivo')->nullable();
             $table->enum('estado', ['pendiente', 'revisado', 'resuelto'])->default('pendiente');
+
+            // Notas internas del admin (RF-235)
+            $table->text('notas_admin')->nullable();
+            
+            // Admin que revisó el reporte
+            $table->foreignId('reviewed_by')->nullable()->constrained('users')->onDelete('set null');
+            
+            // Fecha de revisión
+            $table->timestamp('reviewed_at')->nullable();
+            
             $table->timestamps();
+
+            // Índices
+            $table->index('razon');
+            $table->index('reviewed_by');
+            $table->index('reviewed_at');
         });
     }
 

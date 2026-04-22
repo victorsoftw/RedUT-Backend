@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\GlobalMessage;
 use App\Models\GlobalMessageReaction;
-use App\Models\AnonymousMessageQuota;
+use App\Models\GlobalMessageQuota;
 use App\Models\User;
 use App\Events\GlobalMessageSent;
 use Illuminate\Http\Request;
@@ -17,19 +17,21 @@ class GlobalChatController extends Controller
         return $messages->map(function($msg) use ($baseUrl, $userId) {
             return [
                 'id' => $msg->id,
+                'sender_id' => $msg->user_id,
+                'text' => $msg->contenido,
                 'contenido' => $msg->contenido,
                 'is_anonymous' => $msg->is_anonymous,
-                'user' => [
+                'sender' => [
                     'id' => $msg->user?->id,
                     'nombre' => $msg->getUserDisplayName(),
                     'username' => $msg->getUserDisplayUsername(),
                     'foto' => $msg->user?->foto ? $baseUrl . '/storage/' . $msg->user->foto : null,
-                    'is_deleted' => $msg->isUserDeleted(), // RF-147
-                    'is_egresado' => $msg->is_egresado, // RF-155
+                    'is_deleted' => $msg->isUserDeleted(),
+                    'is_egresado' => $msg->is_egresado,
                 ],
                 'reply_to' => $msg->replyTo ? [
                     'id' => $msg->replyTo->id,
-                    'contenido' => substr($msg->replyTo->contenido, 0, 50) . '...',
+                    'text' => substr($msg->replyTo->contenido, 0, 50) . '...',
                     'user' => $msg->replyTo->getUserDisplayName(),
                 ] : null,
                 'reactions' => $msg->reactions->groupBy('emoji')->map(function($group) {
@@ -41,7 +43,7 @@ class GlobalChatController extends Controller
                 'user_reacted' => $msg->hasReactionFrom($userId),
                 'user_reaction' => $msg->getUserReaction($userId)?->emoji,
                 'is_mine' => !$msg->is_anonymous && $msg->user_id === $userId,
-                'created_at' => $msg->created_at->format('H:i'),
+                'created_at' => $msg->created_at->toISOString(),
                 'created_at_full' => $msg->created_at->format('d/m/Y H:i'),
             ];
         });
@@ -80,7 +82,7 @@ class GlobalChatController extends Controller
         $beforeId = $request->input('before_id'); 
         $UTC_ID = 1;
 
-        $query = GlobalMessage::universidad($UTC_ID)->notModerated();
+        $query = GlobalMessage::where('universidad_id', $UTC_ID)->notModerated();
         if ($beforeId) {
             $query->where('id', '<', $beforeId);
         }
@@ -108,7 +110,7 @@ class GlobalChatController extends Controller
             return response()->json(['error' => 'Endpoint incorrecto para UTC.'], 400);
         }
 
-        $query = GlobalMessage::universidad($universidadId)
+        $query = GlobalMessage::where('universidad_id', $universidadId)
                     ->notModerated()
                     ->where('created_at', '>=', now()->subHours(48));
 
@@ -188,8 +190,8 @@ class GlobalChatController extends Controller
 
         $userId = Auth::id();
 
-        if (!AnonymousMessageQuota::canSendAnonymousToday($userId)) {
-            return response()->json(['error' => 'Ya enviaste tu mensaje anónimo de hoy.'], 429);
+        if (!GlobalMessageQuota::canSendAnonymousToday($userId, $request->chat_type)) {
+            return response()->json(['error' => 'Ya enviaste tu mensaje anónimo de hoy en este canal.'], 429);
         }
 
         $contenido = $request->contenido;
@@ -210,7 +212,7 @@ class GlobalChatController extends Controller
             'reply_to_message_id' => $request->reply_to_message_id,
         ]);
         
-        AnonymousMessageQuota::incrementToday($userId);
+        GlobalMessageQuota::incrementToday($userId, $request->chat_type);
 
         $message->load('replyTo');
 
@@ -277,7 +279,14 @@ class GlobalChatController extends Controller
 
     public function checkAnonymousQuota()
     {
-        $canSend = AnonymousMessageQuota::canSendAnonymousToday(Auth::id());
-        return response()->json(['can_send' => $canSend, 'remaining' => $canSend ? 1 : 0], 200);
+        $canSendUtc = GlobalMessageQuota::canSendAnonymousToday(Auth::id(), 'universidad');
+        $canSendGlobal = GlobalMessageQuota::canSendAnonymousToday(Auth::id(), 'global');
+
+        return response()->json([
+            'limits' => [
+                'utc' => $canSendUtc ? 1 : 0,
+                'global' => $canSendGlobal ? 1 : 0
+            ]
+        ], 200);
     }
 }

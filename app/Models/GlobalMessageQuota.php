@@ -4,12 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class AnonymousMessageQuota extends Model
+class GlobalMessageQuota extends Model
 {
     protected $table = 'anonymous_message_quota';
 
     protected $fillable = [
         'user_id',
+        'chat_type',
         'fecha',
         'mensajes_anonimos',
     ];
@@ -30,11 +31,12 @@ class AnonymousMessageQuota extends Model
     /**
      * Verificar si puede enviar mensaje anónimo hoy
      */
-    public static function canSendAnonymousToday($userId)
+    public static function canSendAnonymousToday($userId, $chatType = 'global')
     {
         $today = now()->toDateString();
         
         $quota = self::where('user_id', $userId)
+            ->where('chat_type', $chatType)
             ->where('fecha', $today)
             ->first();
 
@@ -44,12 +46,12 @@ class AnonymousMessageQuota extends Model
     /**
      * Incrementar contador de mensajes anónimos
      */
-    public static function incrementToday($userId)
+    public static function incrementToday($userId, $chatType = 'global')
     {
         $today = now()->toDateString();
         
         $quota = self::firstOrCreate(
-            ['user_id' => $userId, 'fecha' => $today],
+            ['user_id' => $userId, 'chat_type' => $chatType, 'fecha' => $today],
             ['mensajes_anonimos' => 0]
         );
 

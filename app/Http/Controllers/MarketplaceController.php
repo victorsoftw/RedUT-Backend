@@ -167,7 +167,7 @@ class MarketplaceController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->rol_id !== 3) {
+        if ($user->rol_id !== 4) {
             return response()->json(['message' => 'Función exclusiva de estudiantes'], 403);
         }
 

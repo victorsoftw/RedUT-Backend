@@ -25,7 +25,6 @@ class UserProfileController extends Controller
 
         $user->load([
             'profile.actividadExtracurricular',
-            'profile.sentimentalStatus',
             'settings',
             'hobbies',
             'carrera',
@@ -45,10 +44,10 @@ class UserProfileController extends Controller
                 'email' => $user->email,
                 'matricula' => $user->matricula,
                 'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
-                'carrera' => $user->carrera->nombre ?? 'Sin carrera',
+                'carrera' => $user->carrera?->nombre ?? 'Sin carrera',
                 'carrera_id' => $user->carrera_id,
-                'universidad' => $user->universidad->nombre ?? 'Sin universidad',
-                'direccion' => $user->direccionAcademica->nombre ?? 'Sin dirección académica',
+                'universidad' => $user->universidad?->nombre ?? 'Sin universidad',
+                'direccion' => $user->direccionAcademica?->nombre ?? 'Sin dirección académica',
                 'followers_count' => $user->followersCount(),
                 'following_count' => $user->followingCount(),
             ],

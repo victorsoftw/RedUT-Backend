@@ -8,6 +8,8 @@ use App\Models\User;
 
 class UserTwoFactor extends Model
 {
+    protected $table = 'user_two_factor';
+
     protected $fillable = [
         'user_id',
         'secret',

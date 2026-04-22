@@ -516,3 +516,38 @@ RF-164	Configurar si permite menciones (Sí/No)	No implementado
 RF-165	Configurar tema visual (modo claro/oscuro)	No implementado	
 RF-166	Ver términos y condiciones de uso	No implementado	
 RF-167	Ver política de privacidad	No implementado	
+
+=======================================================
+
+Rol: Coordinador
+NO tienen acceso al panel de administración, pero tampoco a la parte de estudiante
+
+Modulo 1: AUTENTICACIÓN Y ACCESO
+ID	Requerimiento	Estado	Nota
+RF-168	Iniciar sesión con credenciales de coordinador	No implementado	Serán dados de alta desde el panel de administración con su correo personal y una contraseña
+RF-169	Pedir código de verificación del email que se le envía al intentar iniciar sesión	No implementado	
+RF-170	Acceder al panel de coordinador	No implementado	
+RF-171	Recuperar contraseña(olvide mi contraseña)	No implementado	
+RF-172	Cerrar sesión	No implementado	
+
+
+Modulo 2: GESTIÓN DE EVENTOS
+ID	Requerimiento	Estado	Nota
+RF-173	Crear nuevo evento universitario	No implementado	
+RF-174	Establecer título del evento	No implementado	
+RF-175	Establecer descripción completa del evento	No implementado	
+RF-176	Establecer fecha y hora del evento	No implementado	Será nulo, se puede integrar en descripción
+RF-177	Establecer lugar/ubicación del evento	No implementado	Será nulo, se puede integrar en descripción
+RF-178	Seleccionar categoría del evento (académico, cultural, deportivo, social)	No implementado	
+RF-179	Subir imágenes adicionales del evento (máx 4)	No implementado	
+RF-180	Adjuntar pdf o archivos	No implementado	Será null(opcional)
+RF-181	Publicar evento inmediatamente	No implementado	
+RF-182	Editar evento publicado(solo los creados por mí)	No implementado	
+RF-183	Eliminar evento publicado (solo los creados por mí)	No implementado	
+RF-184	Ver lista completa de TODOS los eventos (con filtros). Solo se pueden editar/eliminar los propios	No implementado	
+RF-185	Responder comentarios de los estudiantes en los eventos publicados	No implementado	
+RF-186	Los estudiantes pueden reaccionar a eventos. Los estudiantes pueden dar reacciones (emojis) a los eventos publicados, similar a las publicaciones		
+RF-187	Los estudiantes pueden comentar en eventos. Los estudiantes pueden dejar comentarios en los eventos publicados	No implementado	
+RF-188	Ver todos los eventos (panel completo). El coordinador puede ver una lista de TODOS los eventos creados por cualquier coordinador. Solo puede editar/eliminar los propios	No implementado	
+RF-189	Notificación de nuevo evento. Todos los estudiantes activos reciben una notificación automática cuando se publica un nuevo evento	No implementado	
+RF-190	Filtrar eventos en el panel. El coordinador puede filtrar eventos por fecha, categoría, estado y creador	No implementado	

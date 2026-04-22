@@ -32,12 +32,12 @@ use App\Models\User;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
-// Rutas de autenticación con Google
-Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle']);
-Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback']);
+// Rutas de autenticación con Google (Desactivado temporalmente para forzar registro manual)
+// Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle']);
+// Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback']);
 
 // En routes/api.php
-Route::middleware('auth:sanctum')->get('/google/user', [GoogleAuthController::class, 'getAuthenticatedUser']);
+// Route::middleware('auth:sanctum')->get('/google/user', [GoogleAuthController::class, 'getAuthenticatedUser']);
 
 // Ruta para verificar el correo electrónico (NUEVO FLUJO SEGURO)
 Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendingRegistration'])->name('verification.verify_pending');
@@ -51,6 +51,12 @@ Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendi
     Route::post('/email/verification-notification-admin', [AuthController::class, 'resendVerificationCodeAdmin'])
     ->middleware('throttle:6,1') // Limitar a 6 solicitudes por minuto
     ->name('verification.send.admin');
+
+    // olvide mi contraseña
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+
+    // resetear mi contraseña
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
    // Ruta para verificar el código de administrador
     Route::post('/login-admin/verify-code', [AuthController::class, 'verifyAdminCode'])
@@ -81,23 +87,17 @@ Route::middleware('auth:sanctum')->group(function () {
             'rol_id' => $user->rol_id, //  AGREGADO
             'estado' => $user->estado,
             'carrera_id' => $user->carrera_id,
-            'carrera' => $user->carrera->nombre ?? 'Sin carrera',
+            'carrera' => $user->carrera?->nombre ?? 'Sin carrera',
             'universidad_id' => $user->universidad_id,
-            'universidad' => $user->universidad->nombre ?? 'Sin universidad',
+            'universidad' => $user->universidad?->nombre ?? 'Sin universidad',
             'direccion_academica_id' => $user->direccion_academica_id,
-            'direccion' => $user->direccionAcademica->nombre ?? 'Sin dirección',
+            'direccion' => $user->direccionAcademica?->nombre ?? 'Sin dirección',
             'followers_count' => $user->followersCount(),
             'following_count' => $user->followingCount(),
             'profile' => $user->profile,
             'settings' => $user->settings,
         ]);
     });
-
-    // olvide mi contraseña
-    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-
-    // resetear mi contraseña
-    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
     // cambiar mi contraseña(sin haber olvdado y estando en mi perfil)
     Route::post('/change-password', [AuthController::class, 'changePassword']);

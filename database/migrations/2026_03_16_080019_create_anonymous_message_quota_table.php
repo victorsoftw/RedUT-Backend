@@ -17,8 +17,8 @@ return new class extends Migration
             
             $table->timestamps();
             
-            // Un registro por usuario por día
-            $table->unique(['user_id', 'fecha']);
+            $table->enum('chat_type', ['universidad', 'global'])->default('global');
+            $table->unique(['user_id', 'chat_type', 'fecha'], 'anon_quota_unique');
             
             $table->index('user_id');
             $table->index('fecha');

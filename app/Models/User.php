@@ -42,6 +42,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'apellidos',
         'username',
         'email',
+        'email_verified_at',
         'password',
         'matricula',
 

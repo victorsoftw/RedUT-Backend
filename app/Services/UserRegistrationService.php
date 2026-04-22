@@ -23,16 +23,16 @@ class UserRegistrationService
         'tidsm' => 'idgs',
         
         // DIRECCIÓN DE NEGOCIOS
-        'tsu_admin' => 'lic_rrhh',
-        'tsu_mercadotecnia' => 'lic_innovacion_mercado',
-        'tsu_turismo' => 'lic_desarrollo_turistico',
-        'tsu_gastronomia' => 'lic_gastronomia',
-        'tsu_contaduria' => 'lic_contaduria',
+        'admin' => 'lic_rrhh',
+        'mercadotecnia' => 'lic_innovacion_mercado',
+        'turismo' => 'lic_desarrollo_turistico',
+        'gastronomia' => 'lic_gastronomia',
+        'contaduria' => 'lic_contaduria',
         
         // DIRECCIÓN DE CIENCIAS AGROPECUARIAS
-        'tsu_agro' => 'ing_agro',
-        'tsu_procesos' => 'ing_procesos',
-        'tsu_acuicultura' => 'ing_acuicultura',
+        'agro' => 'ing_agrobio',
+        'procesos' => 'ing_procesos',
+        'acuicultura' => 'ing_acuicultura',
     ];
 
     // ============================================================
@@ -147,25 +147,29 @@ class UserRegistrationService
         if ($mesesDesdeIngreso > $mesesTsu) {
             // El estudiante ya pasó a Ingeniería/Licenciatura
             $codigoBase = $carreraBase->codigo;
-            $nivel = 'Ingeniería';
 
             if (isset($this->mapeoCarreras[$codigoBase])) {
                 $codigoContinuidad = $this->mapeoCarreras[$codigoBase];
 
                 $carreraSuperior = Carrera::where('direccion_academica_id', $carreraBase->direccion_academica_id)
                     ->where('codigo', $codigoContinuidad)
-                    ->whereHas('nivelEstudio', fn($q) => $q->whereIn('nombre', ['ingenieria', 'licenciatura']))
+                    ->with('nivelEstudio')
                     ->first();
 
                 if ($carreraSuperior) {
                     $carreraId = $carreraSuperior->id;
+                    $nivelNombre = strtolower($carreraSuperior->nivelEstudio->nombre ?? '');
+                    $nivel = ($nivelNombre === 'licenciatura') ? 'Licenciatura' : 'Ingeniería';
                 } else {
+                    $nivel = 'Ingeniería';
                     Log::warning('No se encontró carrera de continuidad', [
                         'codigo_buscado' => $codigoContinuidad,
                         'direccion_id'   => $carreraBase->direccion_academica_id,
                         'carrera_base'   => $codigoBase,
                     ]);
                 }
+            } else {
+                $nivel = 'Ingeniería';
             }
         }
 
@@ -200,7 +204,7 @@ class UserRegistrationService
             'duracion_plan_meses'      => $mesesLimite,
             'nivel_actual'             => $nivel,
             'estado'                   => 'activo',
-            'rol_id'                   => 3,
+            'rol_id'                   => 4,
 
             // === Campos solo para mostrar en UI (prefijo _) ===
             '_universidad_nombre'      => $universidad->nombre,
