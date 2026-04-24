@@ -531,7 +531,6 @@ RF-173	Recuperar contraseña(olvide mi contraseña)	No implementado
 RF-174	Cerrar sesión	No implementado	
 
 
-
 Modulo 2: GESTIÓN DE EVENTOS
 ID	Requerimiento	Estado	Nota
 RF-176	Crear nuevo evento universitario	No implementado	
@@ -552,7 +551,6 @@ RF-190	Los estudiantes pueden comentar en eventos. Los estudiantes pueden dejar 
 RF-191	Ver todos los eventos (panel completo). El coordinador puede ver una lista de TODOS los eventos creados por cualquier coordinador. Solo puede editar/eliminar los propios	No implementado	
 RF-192	Notificación de nuevo evento. Todos los estudiantes activos reciben una notificación automática cuando se publica un nuevo evento	No implementado	
 RF-193	Filtrar eventos en el panel. El coordinador puede filtrar eventos por fecha, categoría, estado y creador	No implementado	
-
 
 
 Modulo 3: GESTIÓN DE NOTICIAS Y ANUNCIOS
@@ -603,4 +601,123 @@ RF-125	Cambiar mi contraseña	No implementado
 RF-126	Cerrar sesión	No implementado	
 RF-127	Verificación en dos pasos: pedir código de verificación enviado al correo del administrador	No implementado	
 RF-228	Recuperar contraseña en caso de haber olvidado	No implementado	
+
+
+Rol: Administrador
+Modulo: 1: AUTENTICACIÓN Y ACCESO
+ID	Requerimiento	Estado	Nota
+RF-229	Iniciar sesión con credenciales de administrador	No implementado	
+RF-230	Acceder al panel de administración	No implementado	
+RF-231	Cambiar mi contraseña	No implementado	
+RF-232	Cerrar sesión	No implementado	
+RF-233	Verificación en dos pasos: pedir código de verificación enviado al correo del administrador	No implementado	
+RF-234	Recuperar contraseña en caso de haber olvidado	No implementado	
+
+
+Modulo 2: MODERACIÓN DE PUBLICACIONES
+ID	Requerimiento	Estado	Nota
+RF-235	Ver lista de publicaciones recientes de estudiantes	No implementado	
+RF-236	Buscar publicación específica por ID, contenido o autor	No implementado	
+RF-237	Ver detalle completo de una publicación	No implementado	
+RF-238	Ver perfil del autor de la publicación	No implementado	
+RF-239	Eliminar publicación inapropiada	No implementado	
+RF-240	Ocultar publicación temporalmente (sin eliminar)	No implementado	
+RF-241	Restaurar publicación oculta	No implementado	
+RF-242	Ver historial de publicaciones eliminadas		
+
+Modulo 3: MODERACIÓN DE COMENTARIOS
+ID	Requerimiento	Estado	Nota
+RF-243	Ver lista de comentarios recientes	No implementado	
+RF-244	Buscar comentario específico	No implementado	
+RF-245	Ver detalle completo de un comentario	No implementado	
+RF-246	Eliminar comentario inapropiado	No implementado	
+RF-247	Ver historial de comentarios eliminados	No implementado	
+
+
+Modulo 4: MODERACIÓN DE CHAT GLOBAL
+ID	Requerimiento	Estado	Nota
+RF-248	Ver mensajes del chat global en tiempo real	No implementado	
+RF-249	Ver autor real de mensajes anónimos	No implementado	
+RF-250	Eliminar mensaje del chat global	No implementado	
+RF-251	Ver historial de mensajes eliminados del chat	No implementado	
+
+Modulo 5: MODERACIÓN DE MARKETPLACE
+ID	Requerimiento	Estado	Nota
+RF-252	Ver lista de productos o servicios publicados en Marketplace	No implementado	
+RF-253	Ver detalle de un producto o servicio	No implementado	
+RF-254	Eliminar producto inapropiado	No implementado	
+RF-255	Ver historial de productos eliminados	No implementado	
+
+Modulo: 6: GESTIÓN DE REPORTES
+ID	Requerimiento	Estado	Nota
+RF-256	Ver lista de reportes pendientes	No implementado	
+RF-257	Ver lista de reportes en revisión	No implementado	
+RF-258	Ver lista de reportes resueltos	No implementado	
+RF-259	Filtrar reportes por tipo (publicación, comentario, usuario, mensaje, producto)	No implementado	
+RF-260	Filtrar reportes por razón (acoso, contenido sexual, spam, etc.)	No implementado	
+RF-261	Filtrar por fecha	No implementado	
+RF-262	Ver detalle de un reporte	No implementado	
+RF-263	Ver contenido reportado (publicación, comentario, perfil, mensaje)	No implementado	
+RF-264	Ver perfil del usuario reportado	No implementado	
+RF-265	Ver que usuario que realizo el reporte 	No implementado	
+RF-266	Cambiar estado del reporte a “en revisión ”	No implementado	
+RF-267	Aprobar reporte y tomar acción (eliminar contenido)	No implementado	
+RF-268	Rechazar reporte (marcar como no válido)	No implementado 	
+RF-269	Agregar notas internas al reporte	No implementado	
+RF-270	Ver historial de reportes resueltos	No implementado	
+
+
+Modulo 7: GESTIÓN DE USUARIOS ESTUDIANTES
+ID	Requerimiento	Estado	Nota
+RF-271	Ver lista de todos los estudiantes registrados	No implementado	
+RF-272	Buscar estudiante por nombre, email, username o matrícula	No implementado	
+RF-273	Ver perfil completo de un estudiante	No implementado	
+RF-274	Ver historial de publicaciones de un estudiante	No implementado	
+RF-275	Ver historial de comentarios de un estudiante	No implementado	
+RF-276	Ver historial de reportes recibidos por un estudiante	No implementado	
+RF-277	Ver historial de reportes enviados por un estudiante	No implementado	
+
+Modulo 8: GESTIÓN DE SANCIONES
+ID	Requerimiento	Estado	Nota
+RF-278	Enviar advertencia por mensaje privado a un estudiante 	No implementado	
+RF-279	Suspender cuenta de estudiante permanentemente 	No implementado	
+RF-280	Establecer duración personalizada de suspensión	No implementado	
+RF-281	Reactivar cuenta suspendida de un estudiante(No importa si es antes de tiempo)	No implementado	Si se dio tiempo personalizado a la suspensión puede volverse a activar aún así
+RF-282	Ver lista de usuarios suspendidos actualmente (con tiempo personalizado)	No implementado	
+RF-283	Ver lista de usuarios suspendidos permanente	No implementado	
+RF-284	Ver fecha de fin de suspensión de un usuario	No implementado	
+RF-285	Ver razón de suspensión de un usuario	No implementado	
+RF-286	Ver historial de sanciones de un usuario	No implementado 	
+RF-287	Ver log de todas las sanciones aplicadas por fecha	No implementado	
+
+
+Módulo 9: ESTADÍSTICAS GENERALES
+ID	Requerimiento	Estado	Nota
+RF-288	Ver dashboard con estadísticas generales	No implementado	
+RF-289	Ver total de usuarios registrados	No implementado	
+RF-290	Ver total de publicaciones creadas	No implementado	
+RF-291	Ver total de comentarios creados	No implementado	
+RF-292	Ver total de reportes recibidos (hoy, semana, mes)	No implementado	
+RF-293	Ver gráfica de nuevos registros por día/semana/mes	No implementado	
+RF-294	Ver gráfica de publicaciones por día/semana/mes	No implementado	
+RF-295	Ver gráfica de reportes por categoría		
+RF-296	Ver usuarios más activos (por publicaciones)		
+RF-297	Ver usuarios más reportados		
+RF-298	Ver publicaciones más populares		
+RF-299	Ver distribución de usuarios por carrera		
+RF-300	Exportar estadísticas generales en PDF		
+
+Modulo 10: LOG DE ACTIVIDAD
+ID	Requerimiento	Estado	Nota
+RF-301	Ver log de actividad del sistema (logins, registros)	No implementado	
+RF-302	Ver log de mis acciones de moderación	No implementado	
+RF-303	Filtrar log por tipo de acción	No implementado	
+RF-304	Filtrar log por fecha	No implementado	
+
+Modulo 11: PERFIL
+ID	Requerimiento	Estado	Nota
+RF-305	Ver mi perfil de administrador	No implementado	
+RF-306	Editar mi nombre y foto de perfil	No implementado	
+RF-307	Ver resumen de mis acciones (total eliminaciones, suspensiones, etc.)	No implementado	
+
 

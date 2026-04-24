@@ -176,7 +176,7 @@ class MarketplaceController extends Controller
             'descripcion' => 'required|string|max:1000',
             'precio' => 'required|numeric|min:0',
             'moneda' => 'nullable|string|size:3',
-            'categoria' => 'required|string',
+            'category_id' => 'required',
             'tipo' => 'nullable|in:producto,servicio',
             'condicion' => 'nullable|in:nuevo,usado_como_nuevo,usado_bueno,usado_aceptable',
             'ubicacion' => 'nullable|string|max:100',
@@ -187,17 +187,7 @@ class MarketplaceController extends Controller
         DB::beginTransaction();
 
         try {
-            // Mapeo de categoría del frontend a la DB
-            $categoriaFront = $request->categoria;
-            $catNombre = 'Otros'; // default
-            if ($categoriaFront === 'Tecnología') $catNombre = 'Electrónica y Software';
-            if ($categoriaFront === 'Libros') $catNombre = 'Material Escolar / Apuntes';
-            if ($categoriaFront === 'Ropa') $catNombre = 'Ropa y Calzado';
-            if ($categoriaFront === 'Hogar') $catNombre = 'Servicios Generales';
-            if ($categoriaFront === 'Servicios') $catNombre = 'Tutorías y Asesorías';
-            
-            $dbCat = \DB::table('marketplace_categories')->where('nombre', 'like', "%$catNombre%")->first();
-            $categoryId = $dbCat ? $dbCat->id : 1;
+            $categoryId = $request->category_id ?: 1;
 
             $product = MarketplaceProduct::create([
                 'user_id' => $user->id,

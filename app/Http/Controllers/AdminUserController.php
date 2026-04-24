@@ -135,6 +135,12 @@ class AdminUserController extends Controller
                 'comments' => function($query) {
                     $query->orderBy('created_at', 'desc')->limit(5);
                 },
+                'reportsSent' => function($query) {
+                    $query->orderBy('created_at', 'desc')->limit(5);
+                },
+                'reportsReceived' => function($query) {
+                    $query->orderBy('created_at', 'desc')->limit(5);
+                },
                 'followers',
                 'following'
             ])->findOrFail($id);

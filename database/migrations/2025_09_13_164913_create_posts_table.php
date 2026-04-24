@@ -17,6 +17,9 @@ return new class extends Migration
             $table->string('texto', 600)->nullable(); // Permitir NULL para publicaciones con puro texto, sin imagenes
             $table->boolean('tiene_video')->default(false);
             $table->enum('estado', ['activo', 'oculto'])->default('activo');
+            $table->foreignId('oculta_por')->nullable()->constrained('users')->after('oculta'); // Admin que ocultó
+            $table->timestamp('oculta_at')->nullable()->after('oculta_por'); // Cuándo se ocultó
+            $table->text('razon_ocultar')->nullable()->after('oculta_at'); // Motivo
             $table->timestamps();
         });
     }

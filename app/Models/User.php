@@ -198,6 +198,23 @@ public function reactions()
     return $this->hasMany(Reaction::class);
 }
 
+/**
+ * Reportes enviados por el usuario
+ */
+public function reportsSent()
+{
+    return $this->hasMany(Report::class, 'reporter_id');
+}
+
+/**
+ * Reportes recibidos por el usuario
+ */
+public function reportsReceived()
+{
+    return $this->hasMany(Report::class, 'reported_user_id');
+}
+
+
 // ============================================
 // RELACIONES DE SEGUIR/SEGUIDORES
 // ============================================

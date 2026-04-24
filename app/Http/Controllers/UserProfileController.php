@@ -77,9 +77,8 @@ class UserProfileController extends Controller
                 'id' => $h->id,
                 'nombre' => $h->nombre,
             ]),
-            'sentimental_status' => $user->profile->sentimentalStatus ? [
-                'id' => $user->profile->sentimentalStatus->id,
-                'status' => $user->profile->sentimentalStatus->status,
+            'sentimental_status' => $user->profile->estado_sentimental ? [
+                'status' => $user->profile->estado_sentimental,
             ] : null,
             'actividad_extracurricular' => $user->profile->actividadExtracurricular ? [
                 'id' => $user->profile->actividadExtracurricular->id,
@@ -307,7 +306,6 @@ class UserProfileController extends Controller
             ->whereIn('rol_id', [3, 4]) // Estudiantes y Coordinadores
             ->with([
                 'profile.actividadExtracurricular',
-                'profile.sentimentalStatus',
                 'carrera',
                 'universidad',
                 'direccionAcademica',
@@ -327,9 +325,9 @@ class UserProfileController extends Controller
                 'matricula' => $user->profile && $user->profile->show_matricula ? $user->matricula : null, // PRIVACIDAD MATRÍCULA
                 'email' => $user->profile && $user->profile->show_email ? $user->email : null,
                 'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
-                'carrera' => $user->carrera->nombre ?? 'Sin carrera',
-                'universidad' => $user->universidad->nombre ?? 'Sin universidad',
-                'direccion' => $user->direccionAcademica->nombre ?? 'Sin dirección académica',
+                'carrera' => $user->carrera?->nombre ?? 'Sin carrera',
+                'universidad' => $user->universidad?->nombre ?? 'Sin universidad',
+                'direccion' => $user->direccionAcademica?->nombre ?? 'Sin dirección académica',
             ],
             'profile' => [
                 'birthday' => $user->profile && $user->profile->show_birthday ? $user->profile->birthday : null,
@@ -339,12 +337,7 @@ class UserProfileController extends Controller
                 'ubicacion' => $user->profile && $user->profile->show_ubicacion ? $user->profile->ubicacion : null,
                 'website' => $user->profile && $user->profile->show_website ? $user->profile->website : null,
                 'foto_portada' => $user->profile->foto_portada ? asset('storage/' . $user->profile->foto_portada) : null,
-                'sentimental_status' => $user->profile && $user->profile->show_sentimental && $user->profile->sentimentalStatus 
-                    ? [
-                        'id' => $user->profile->sentimentalStatus->id,
-                        'status' => $user->profile->sentimentalStatus->status,
-                    ]
-                    : null,
+                'sentimental_status' => $user->profile && $user->profile->show_sentimental && $user->profile->estado_sentimental ? ['status' => $user->profile->estado_sentimental] : null,
                 'actividad_extracurricular' => $user->profile && $user->profile->show_actividad && $user->profile->actividadExtracurricular 
                     ? [
                         'id' => $user->profile->actividadExtracurricular->id,
