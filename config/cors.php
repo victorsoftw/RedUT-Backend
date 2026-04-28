@@ -22,7 +22,7 @@ return [
     'allowed_origins' => [
         'http://localhost:5173',           // Vite dev
         'http://127.0.0.1:5173',
-        'https://3f09-189-182-189-61.ngrok-free.app',    
+        'https://6db1-2806-102e-d-eaa-1129-6167-3f63-342a.ngrok-free.app',    
     ],
 
     'allowed_origins_patterns' => [

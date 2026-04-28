@@ -721,3 +721,115 @@ RF-306	Editar mi nombre y foto de perfil	No implementado
 RF-307	Ver resumen de mis acciones (total eliminaciones, suspensiones, etc.)	No implementado	
 
 
+
+Rol: Superadministrador(Control total)
+Tiene TODAS las funciones de Administrador + funciones exclusivas.
+HEREDA TODOS LOS REQUERIMIENTOS DE ADMINISTRADOR
+
+Modulo 1: GESTIÓN DE COORDINADORES
+ID	Requerimiento	Estado	Nota
+RF-308	Ver lista de todos los coordinadores	No implementado	
+RF-275	Buscar coordinador por nombre o email	No implementado	
+RF-276	Crear nuevo usuario coordinador	No implementado	
+RF-277	Editar información de coordinador (nombre, email)	No implementado	
+RF-278	Ver sesión activa de los coordinadores	No implementado	
+RF-279	Cerrar sesión remota de cualquier coordinador	No implementado	
+RF-280	Cambiar contraseña de coordinador	No implementado	
+RF-281	Desactivar cuenta de coordinador	No implementado
+	
+RF-282	Reactivar cuenta de coordinador	No implementado	
+RF-283	Ver estadísticas de publicaciones de u coordinador	No implementado	
+RF-284	Ver log de acciones de un coordinador	No implementado	
+RF-285	Ver log de acciones de todos los coordinadores	No implementado	
+
+
+
+
+
+
+
+
+Modulo 2: GESTIÓN DE ADMINISTRADORES
+ID	Requerimiento	Estado	Nota
+RF-286	Ver lista de todos los administradores	No implementado	
+RF-287	Buscar administrador por nombre o email	No implementado	
+RF-288	Crear nuevo usuario administrador	No implementado	
+RF-289	Editar información de administrador (nombre, email)	No implementado	
+RF-290	Cambiar contraseña de administrador	No implementado	
+RF-291	Ver sesiones activas de todos los administradores	No implementado	
+RF-292	Cerrar sesión remota de cualquier administrador	No implementado	
+RF-293	Desactivar cuenta de administrador	No implementado	
+RF-294	Reactivar cuenta de administrador	No implementado	
+RF-295	Ver estadísticas de acciones de un administrador	No implementado	
+RF-296	Ver log de acciones de un administrador	No implementado	
+RF-297	Ver log de acciones de todos los administradores	No implementado	
+
+
+
+
+
+
+
+
+
+
+Modulo 3: RESPALDOS Y MANTENIMIENTO
+ID	Requerimiento	Estado	Nota
+RF-298	Generar respaldo manual de la base de datos	No implementado	
+RF-299	Descargar respaldo de base de datos	No implementado	
+RF-300
+	Descargar respaldo en formato SQL - El superadmin puede descargar el archivo .sql - La restauración se hace manualmente vía terminal	No implementado	
+RF-301	Ver lista de respaldos automáticos disponibles	No implementado	
+RF-302
+	Configurar frecuencia de respaldos automáticos	No implementado	
+RF-303	Eliminar respaldos antiguos	No implementado	
+RF-304	Ver uso de almacenamiento del servidor	No implementado	
+RF-305	Ver uso de espacio por tipo de archivo (imágenes, PDFs, etc.)	No implementado	
+RF-306	Limpiar archivos temporales del sistema	No implementado	
+RF-307	Limpiar imágenes huérfanas (sin referencia en BD)	No implementado	
+RF-308	Poner sistema en modo mantenimiento	No implementado	
+RF-309	Sacar sistema de modo mantenimiento	No implementado	
+RF-310	Personalizar mensaje de modo mantenimiento	No implementado	
+
+
+
+
+Modulo 4: LOGS Y DEPURACIÓN 
+ID	Requerimiento	Estado	Nota
+RF-311	Ver log de errores del sistema	No implementado	
+RF-312	Ver log de queries lentas en la base de datos	No implementado	
+RF-313	Ver log de actividad crítica (cambios en configuración)	No implementado	
+RF-314	Ver log de intentos de login fallidos	No implementado	
+RF-315	Filtrar logs por nivel (error, warning, info)	No implementado	
+RF-316	Filtrar logs por fecha	No implementado	
+RF-317	Limpiar logs antiguos	No implementado	
+
+Modulo 5: ESTADÍSTICAS AVANZADAS	
+ID	Requerimiento	Estado	Nota
+RF-318	Ver crecimiento de usuarios por mes/año	No implementado	
+RF-319	Ver tasa de retención de usuarios	No implementado	
+RF-320	Ver tasa de graduación (usuarios que se dieron de baja automáticamente)	No implementado	
+RF-321	Ver distribución de publicaciones por carrera	No implementado	
+RF-322	Ver distribución de publicaciones por dirección académica	No implementado	
+RF-323	Ver carreras más activas en la plataforma	No implementado	
+RF-324	Ver horarios pico de actividad (horas del día)	No implementado	
+RF-325	Ver días de la semana con más actividad	No implementado	
+RF-326	Ver análisis de crecimiento proyectado	No implementado	
+
+Modulo 7: NOTIFICACIONES MASIVAS
+ID	Requerimiento	Estado	Nota
+RF-327	Enviar notificación masiva a todos los estudiantes	No implementado	
+RF-328	Enviar notificación a estudiantes de carrera específica	No implementado	
+RF-329	Enviar notificación a estudiantes de dirección específica	No implementado	
+RF-330	Ver historial de notificaciones masivas enviadas	No implementado	
+
+Modulo 8: PERFIL Y SEGURIDAD PERSONAL
+ID	Requerimiento	Estado	Nota
+RF-331	Ver mi perfil de superadministrador	No implementado	
+RF-332	Editar mi información personal(contraseña y correo)	No implementado	Ajustar reglas para máxima seguridad, asegurarse de nunca perder el acceso
+RF-333	Siempre tener activado autenticación de dos factores (2FA) para mi cuenta 	No implementado	Ajustar reglas para máxima seguridad, asegurarse de nunca perder el acceso
+RF-334	Cerrar sesiones remotas de mi cuenta	No implementado	
+RF-335	Cerrar sesiones remotas de mi cuenta Ver log completo de mis acciones	No implementado	
+RF-336	Exportar mi log de acciones	No implementado	
+RF-337	Recibir alertas de actividad sospechosa (múltiples logins fallidos)	No implementado	
+RF-338	Bloquear IP temporalmente por intentos fallidos	No implementado	

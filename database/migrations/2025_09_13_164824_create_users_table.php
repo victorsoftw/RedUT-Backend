@@ -52,6 +52,8 @@ return new class extends Migration
             //baja para cuando el estudiante deja de estudiar definitivamente asi que se elimina/deactiva 
             //su cuenta o deja de usar la red social
 
+            $table->boolean('activo')->default(true);
+
             $table->timestamp('last_seen_at')->nullable();
             $table->boolean('is_online')->default(false);
             

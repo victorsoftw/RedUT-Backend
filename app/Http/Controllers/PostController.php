@@ -377,7 +377,7 @@ class PostController extends Controller
                 
                 'images' => $post->images->map(fn($img) => [
                     'id' => $img->id,
-                    'url' => asset('storage/' . $img->imagen_url),
+                    'url' => config('app.url') . '/storage/' . $img->imagen_url,
                 ]),
                 
                 'hashtags' => $post->hashtags->map(fn($tag) => [

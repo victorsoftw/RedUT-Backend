@@ -660,3 +660,50 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('events', [App\Http\Controllers\CoordinatorEventController::class, 'index']);
     Route::get('news', [App\Http\Controllers\CoordinatorNewsController::class, 'index']);
 });
+
+// ==========================================================
+// MODULOS DE SUPERADMIN (Rol 1)
+// ==========================================================
+Route::middleware(['auth:sanctum'])->prefix('superadmin')->group(function () {
+    // Coordinadores
+    Route::prefix('coordinators')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'store']);
+        Route::put('/{id}', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'update']);
+        Route::post('/{id}/change-password', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'changePassword']);
+        Route::post('/{id}/toggle-status', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'toggleStatus']);
+    });
+
+    // Administradores
+    Route::prefix('admins')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdminAdminController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\SuperAdminAdminController::class, 'store']);
+        Route::put('/{id}', [\App\Http\Controllers\SuperAdminAdminController::class, 'update']);
+        Route::post('/{id}/change-password', [\App\Http\Controllers\SuperAdminAdminController::class, 'changePassword']);
+        Route::post('/{id}/toggle-status', [\App\Http\Controllers\SuperAdminAdminController::class, 'toggleStatus']);
+    });
+
+    // Mantenimiento y Respaldos
+    Route::prefix('maintenance')->group(function () {
+        Route::post('/backup', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'generateBackup']);
+        Route::get('/backups', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'getBackups']);
+        Route::post('/toggle', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'toggleMaintenance']);
+        Route::post('/clear-cache', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'clearCache']);
+    });
+
+    // Logs
+    Route::prefix('logs')->group(function () {
+        Route::get('/errors', [\App\Http\Controllers\SuperAdminLogController::class, 'getErrorLogs']);
+        Route::get('/security', [\App\Http\Controllers\SuperAdminLogController::class, 'getSecurityLogs']);
+    });
+
+    // Estadísticas
+    Route::prefix('stats')->group(function () {
+        Route::get('/advanced', [\App\Http\Controllers\SuperAdminStatsController::class, 'advancedStats']);
+    });
+
+    // Notificaciones Masivas
+    Route::prefix('notifications')->group(function () {
+        Route::post('/massive', [\App\Http\Controllers\SuperAdminNotificationController::class, 'sendMassive']);
+    });
+});
