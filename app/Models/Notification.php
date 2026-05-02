@@ -7,14 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class Notification extends Model
 {
     protected $fillable = [
-    'user_id',
-    'tipo',
-    'mensaje',
-    'leida',
-    'related_type',  
-    'related_id',    
-    'data',         
-];
+        'user_id',
+        'tipo',
+        'titulo',    // Título (para notificaciones masivas y de sistema)
+        'mensaje',
+        'leida',
+        'related_type',
+        'related_id',
+        'data',
+    ];
 
 protected $casts = [
     'leida' => 'boolean',

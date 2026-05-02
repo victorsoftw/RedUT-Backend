@@ -43,7 +43,6 @@ Route::post('/login', [AuthController::class, 'login']);
 // Route::middleware('auth:sanctum')->get('/google/user', [GoogleAuthController::class, 'getAuthenticatedUser']);
 
 // Ruta para verificar el correo electrónico (NUEVO FLUJO SEGURO)
-
 Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendingRegistration'])->name('verification.verify_pending');
 
     // Ruta para reenviar el correo de verificación a ususarios estudiantes al registrarse
@@ -423,49 +422,103 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('news', [App\Http\Controllers\CoordinatorNewsController::class, 'index']);
 });
 
+
 // ==========================================================
 // MODULOS DE SUPERADMIN (Rol 1)
+// Hereda TODOS los módulos de Administrador (rol 1 ya pasa AdminMiddleware)
 // ==========================================================
-Route::middleware(['auth:sanctum'])->prefix('superadmin')->group(function () {
-    // Coordinadores
+Route::middleware(['auth:sanctum', 'role:1'])->prefix('superadmin')->group(function () {
+
+    // ----------------------------------------------------------
+    // Módulo 1: Gestión de Coordinadores (RF-306 a RF-316)
+    // ----------------------------------------------------------
     Route::prefix('coordinators')->group(function () {
         Route::get('/', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'index']);
         Route::post('/', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'store']);
         Route::put('/{id}', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'update']);
         Route::post('/{id}/change-password', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'changePassword']);
         Route::post('/{id}/toggle-status', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'toggleStatus']);
+        Route::get('/{id}/sessions', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'sessions']);           // RF-310
+        Route::delete('/{id}/sessions', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'revokeSession']);   // RF-311
+        Route::get('/{id}/stats', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'stats']);                 // RF-314
+        Route::get('/{id}/activity-log', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'activityLog']);   // RF-315
+        Route::get('/all-activity-logs', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'allActivityLogs']); // RF-316
     });
 
-    // Administradores
+    // ----------------------------------------------------------
+    // Módulo 2: Gestión de Administradores (RF-317 a RF-327)
+    // ----------------------------------------------------------
     Route::prefix('admins')->group(function () {
         Route::get('/', [\App\Http\Controllers\SuperAdminAdminController::class, 'index']);
         Route::post('/', [\App\Http\Controllers\SuperAdminAdminController::class, 'store']);
         Route::put('/{id}', [\App\Http\Controllers\SuperAdminAdminController::class, 'update']);
         Route::post('/{id}/change-password', [\App\Http\Controllers\SuperAdminAdminController::class, 'changePassword']);
         Route::post('/{id}/toggle-status', [\App\Http\Controllers\SuperAdminAdminController::class, 'toggleStatus']);
+        Route::get('/sessions', [\App\Http\Controllers\SuperAdminAdminController::class, 'allSessions']);                    // RF-321
+        Route::delete('/{id}/sessions', [\App\Http\Controllers\SuperAdminAdminController::class, 'revokeSession']);          // RF-322
+        Route::get('/{id}/stats', [\App\Http\Controllers\SuperAdminAdminController::class, 'stats']);                        // RF-325
+        Route::get('/{id}/activity-log', [\App\Http\Controllers\SuperAdminAdminController::class, 'activityLog']);           // RF-326
+        Route::get('/all-activity-logs', [\App\Http\Controllers\SuperAdminAdminController::class, 'allActivityLogs']);       // RF-327
     });
 
-    // Mantenimiento y Respaldos
+    // ----------------------------------------------------------
+    // Módulo 3: Respaldos y Mantenimiento (RF-328 a RF-332)
+    // ----------------------------------------------------------
     Route::prefix('maintenance')->group(function () {
-        Route::post('/backup', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'generateBackup']);
-        Route::get('/backups', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'getBackups']);
-        Route::post('/toggle', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'toggleMaintenance']);
-        Route::post('/clear-cache', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'clearCache']);
+        Route::get('/storage', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'storageInfo']);       // RF-328, RF-329
+        Route::get('/status', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'maintenanceStatus']); // Estado actual
+        Route::post('/toggle', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'toggleMaintenance']); // RF-330, RF-331, RF-332
+        Route::post('/clear-cache', [\App\Http\Controllers\SuperAdminMaintenanceController::class, 'clearCache']);   // Limpiar caché
     });
 
-    // Logs
+    // ----------------------------------------------------------
+    // Módulo 4: Logs y Depuración (RF-333 a RF-338)
+    // ----------------------------------------------------------
     Route::prefix('logs')->group(function () {
-        Route::get('/errors', [\App\Http\Controllers\SuperAdminLogController::class, 'getErrorLogs']);
-        Route::get('/security', [\App\Http\Controllers\SuperAdminLogController::class, 'getSecurityLogs']);
+        Route::get('/errors', [\App\Http\Controllers\SuperAdminLogController::class, 'getErrorLogs']);          // RF-333, RF-336, RF-337
+        Route::get('/security', [\App\Http\Controllers\SuperAdminLogController::class, 'getSecurityLogs']);     // RF-334
+        Route::get('/failed-logins', [\App\Http\Controllers\SuperAdminLogController::class, 'getFailedLogins']); // RF-335
+        Route::delete('/clean', [\App\Http\Controllers\SuperAdminLogController::class, 'cleanOldLogs']);         // RF-338
     });
 
-    // Estadísticas
+    // ----------------------------------------------------------
+    // Módulo 4 (complemento): Gestión de IPs Bloqueadas (RF-367)
+    // ----------------------------------------------------------
+    Route::prefix('blocked-ips')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdminIpController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\SuperAdminIpController::class, 'store']);
+        Route::post('/{id}/unblock', [\App\Http\Controllers\SuperAdminIpController::class, 'unblock']);         // RF-367
+        Route::get('/ip/{ip}/attempts', [\App\Http\Controllers\SuperAdminIpController::class, 'ipFailedAttempts']);
+        Route::post('/cleanup-expired', [\App\Http\Controllers\SuperAdminIpController::class, 'cleanupExpired']);
+    });
+
+    // ----------------------------------------------------------
+    // Módulo 5: Estadísticas Avanzadas (RF-339 a RF-347)
+    // ----------------------------------------------------------
     Route::prefix('stats')->group(function () {
-        Route::get('/advanced', [\App\Http\Controllers\SuperAdminStatsController::class, 'advancedStats']);
+        Route::get('/advanced', [\App\Http\Controllers\SuperAdminStatsController::class, 'advancedStats']); // RF-339 a RF-347
     });
 
-    // Notificaciones Masivas
+    // ----------------------------------------------------------
+    // Módulo 6: Notificaciones (RF-348 a RF-361)
+    // ----------------------------------------------------------
     Route::prefix('notifications')->group(function () {
-        Route::post('/massive', [\App\Http\Controllers\SuperAdminNotificationController::class, 'sendMassive']);
+        Route::post('/massive', [\App\Http\Controllers\SuperAdminNotificationController::class, 'sendMassive']);             // RF-357 a RF-360
+        Route::get('/history', [\App\Http\Controllers\SuperAdminNotificationController::class, 'history']);                  // RF-361
+        Route::get('/preferences', [\App\Http\Controllers\SuperAdminNotificationController::class, 'getPreferences']);       // RF-356
+        Route::put('/preferences', [\App\Http\Controllers\SuperAdminNotificationController::class, 'updatePreferences']);    // RF-356
+    });
+
+    // ----------------------------------------------------------
+    // Módulo 7: Perfil y Seguridad (RF-362 a RF-366)
+    // ----------------------------------------------------------
+    Route::prefix('profile')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdminProfileController::class, 'show']);                           // RF-362
+        Route::put('/', [\App\Http\Controllers\SuperAdminProfileController::class, 'update']);                          // RF-363
+        Route::post('/change-password', [\App\Http\Controllers\SuperAdminProfileController::class, 'changePassword']);  // RF-363
+        Route::get('/my-sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'mySessions']);           // Listar mis sesiones
+        Route::delete('/my-sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'revokeMyOtherSessions']); // RF-365
+        Route::delete('/users/{userId}/sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'revokeUserSession']); // RF-366
     });
 });
+

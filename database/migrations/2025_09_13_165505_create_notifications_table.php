@@ -14,7 +14,8 @@ return new class extends Migration
         Schema::create('notifications', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-            $table->string('tipo'); // new_follower, new_comment, like_post...
+            $table->string('tipo'); // new_follower, new_comment, like_post, mass_notification...
+            $table->string('titulo')->nullable(); // Título para notificaciones masivas y de sistema
             $table->text('mensaje');
             $table->boolean('leida')->default(false);
             

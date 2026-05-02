@@ -17,8 +17,11 @@ return new class extends Migration
             // IP bloqueada (RF-373)
             $table->string('ip_address', 45)->unique();
             
-            // Superadmin que bloqueó
-            $table->foreignId('blocked_by')->constrained('users')->cascadeOnDelete();
+            // Superadmin que bloqueó (nullable porque puede ser bloqueo automático del sistema)
+            $table->foreignId('blocked_by')->nullable()->constrained('users')->nullOnDelete();
+
+            // Origen del bloqueo
+            $table->enum('origen', ['manual', 'automatico'])->default('manual');
             
             // Razón del bloqueo
             $table->text('razon');

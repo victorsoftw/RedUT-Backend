@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -10,76 +10,84 @@ use Illuminate\Support\Facades\DB;
 
 class CoordinatorNewsController extends Controller
 {
-    public function index(Request \)
+    public function index(Request $request)
     {
-        \ = News::with('createdBy:id,nombre,apellidos,foto')->orderBy('created_at', 'desc');
-        if (\->has('tipo')) { \->where('tipo', \->tipo); }
-        if (\->has('prioridad')) { \->orderByRaw("FIELD(prioridad, 'urgente', 'normal')"); }
-        return response()->json(\->paginate(15));
+        $query = News::with('createdBy:id,nombre,apellidos,foto')->orderBy('created_at', 'desc');
+        if ($request->has('tipo'))      { $query->where('tipo', $request->tipo); }
+        if ($request->has('prioridad')) { $query->orderByRaw("FIELD(prioridad, 'urgente', 'normal')"); }
+        if ($request->has('date_from')) { $query->whereDate('created_at', '>=', $request->date_from); }
+        return response()->json($query->paginate(15));
     }
 
-    public function store(Request \)
+    public function store(Request $request)
     {
-        \->validate([
-            'tipo' => 'required|in:noticia,anuncio',
-            'prioridad' => 'nullable|in:normal,urgente',
-            'titulo' => 'required|string|max:255',
-            'contenido' => 'required|string',
-            'imagenes' => 'nullable|array|max:20',
+        $request->validate([
+            'tipo'       => 'required|in:noticia,anuncio',
+            'prioridad'  => 'nullable|in:normal,urgente',
+            'titulo'     => 'required|string|max:255',
+            'contenido'  => 'required|string',
+            'imagenes'   => 'nullable|array|max:20',
             'imagenes.*' => 'image|max:5120',
         ]);
-        \ = Auth::user();
+
+        $user = Auth::user();
         DB::beginTransaction();
         try {
-            \ = News::create([
-                'created_by' => \->id,
-                'universidad_id' => \->universidad_id ?? 1,
-                'tipo' => \->tipo,
-                'prioridad' => \->prioridad ?? 'normal',
-                'titulo' => \->titulo,
-                'contenido' => \->contenido,
-                'publicado' => true,
+            $news = News::create([
+                'created_by'        => $user->id,
+                'universidad_id'    => $user->universidad_id ?? 1,
+                'tipo'              => $request->tipo,
+                'prioridad'         => $request->prioridad ?? 'normal',
+                'titulo'            => $request->titulo,
+                'contenido'         => $request->contenido,
+                'publicado'         => true,
                 'fecha_publicacion' => now(),
             ]);
-            if (\->hasFile('imagenes')) {
-                foreach (\->file('imagenes') as \ => \) {
-                    \ = \->store('news', 'public');
-                    if (\ === 0) { \->update(['imagen_portada' => \]); }
-                    NewsImage::create(['news_id' => \->id, 'imagen_url' => \, 'orden' => \]);
+
+            if ($request->hasFile('imagenes')) {
+                foreach ($request->file('imagenes') as $index => $imagen) {
+                    $path = $imagen->store('news', 'public');
+                    if ($index === 0) { $news->update(['imagen_portada' => $path]); }
+                    NewsImage::create(['news_id' => $news->id, 'imagen_url' => $path, 'orden' => $index]);
                 }
             }
+
             DB::commit();
-            return response()->json(['message' => 'Noticia creada', 'news' => \], 201);
-        } catch (\Exception \) {
+            return response()->json(['message' => 'Noticia creada', 'news' => $news], 201);
+        } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['error' => \->getMessage()], 500);
+            return response()->json(['error' => $e->getMessage()], 500);
         }
     }
 
-    public function update(Request \, \)
+    public function update(Request $request, $id)
     {
-        \ = News::findOrFail(\);
-        if (\->created_by !== Auth::id()) { return response()->json(['error' => 'No autorizado'], 403); }
-        \->update(\->all());
-        return response()->json(['message' => 'Noticia actualizada', 'news' => \]);
+        $news = News::findOrFail($id);
+        if ($news->created_by !== Auth::id()) {
+            return response()->json(['error' => 'No autorizado'], 403);
+        }
+        $news->update($request->except(['imagenes', 'created_by', 'universidad_id']));
+        return response()->json(['message' => 'Noticia actualizada', 'news' => $news]);
     }
 
-    public function destroy(\)
+    public function destroy($id)
     {
-        \ = News::findOrFail(\);
-        if (\->created_by !== Auth::id()) { return response()->json(['error' => 'No autorizado'], 403); }
-        \->delete();
+        $news = News::findOrFail($id);
+        if ($news->created_by !== Auth::id()) {
+            return response()->json(['error' => 'No autorizado'], 403);
+        }
+        $news->delete();
         return response()->json(['message' => 'Noticia eliminada']);
     }
 
-    public function replyComment(Request \, \, \)
+    public function replyComment(Request $request, $newsId, $commentId)
     {
-        \->validate(['contenido' => 'required|string|max:1000']);
-        \ = NewsCommentReply::create([
-            'comment_id' => \,
-            'user_id' => Auth::id(),
-            'contenido' => \->contenido
+        $request->validate(['contenido' => 'required|string|max:1000']);
+        $reply = NewsCommentReply::create([
+            'comment_id' => $commentId,
+            'user_id'    => Auth::id(),
+            'contenido'  => $request->contenido,
         ]);
-        return response()->json(['message' => 'Respuesta enviada', 'reply' => \], 201);
+        return response()->json(['message' => 'Respuesta enviada', 'reply' => $reply], 201);
     }
 }
