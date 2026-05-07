@@ -57,7 +57,11 @@ class GlobalChatController extends Controller
         $limit = $request->input('limit', 50);
         $beforeId = $request->input('before_id'); 
 
-        $query = GlobalMessage::global()->notModerated();
+        $user = Auth::user();
+        $blockedIds = $user ? $user->getBlockedUserIds() : [];
+
+        $query = GlobalMessage::global()->notModerated()
+            ->where(fn($q) => $q->whereNotIn('user_id', $blockedIds)->orWhereNull('user_id'));
         if ($beforeId) {
             $query->where('id', '<', $beforeId);
         }
@@ -82,7 +86,11 @@ class GlobalChatController extends Controller
         $beforeId = $request->input('before_id'); 
         $UTC_ID = 1;
 
-        $query = GlobalMessage::where('universidad_id', $UTC_ID)->notModerated();
+        $user = Auth::user();
+        $blockedIds = $user ? $user->getBlockedUserIds() : [];
+
+        $query = GlobalMessage::where('universidad_id', $UTC_ID)->notModerated()
+            ->where(fn($q) => $q->whereNotIn('user_id', $blockedIds)->orWhereNull('user_id'));
         if ($beforeId) {
             $query->where('id', '<', $beforeId);
         }
@@ -110,9 +118,13 @@ class GlobalChatController extends Controller
             return response()->json(['error' => 'Endpoint incorrecto para UTC.'], 400);
         }
 
+        $user = Auth::user();
+        $blockedIds = $user ? $user->getBlockedUserIds() : [];
+
         $query = GlobalMessage::where('universidad_id', $universidadId)
                     ->notModerated()
-                    ->where('created_at', '>=', now()->subHours(48));
+                    ->where('created_at', '>=', now()->subHours(48))
+                    ->where(fn($q) => $q->whereNotIn('user_id', $blockedIds)->orWhereNull('user_id'));
 
         if ($beforeId) {
             $query->where('id', '<', $beforeId);

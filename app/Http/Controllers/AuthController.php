@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\UserDevice;
+use App\Models\FailedLoginAttempt;
+use App\Models\BlockedIp;
 use App\Services\UserRegistrationService;
 use App\Mail\WelcomeMail;
 use Illuminate\Http\Request;
@@ -266,9 +268,30 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $ip    = $request->ip();
+        $email = $request->email;
 
+        // ─── RF-367: Verificar si la IP está bloqueada ───────────────────────
+        if (BlockedIp::isBlocked($ip)) {
+            FailedLoginAttempt::log($email, 'ip_bloqueada');
+            return response()->json([
+                'message' => 'Tu dirección IP ha sido bloqueada temporalmente por exceso de intentos fallidos. Intenta más tarde.',
+            ], 429);
+        }
+
+        $user = User::where('email', $email)->first();
+
+        // ─── RF-367: Credenciales incorrectas → registrar intento ────────────
         if (!$user || !Hash::check($request->password, $user->password)) {
+            $userId = $user?->id;
+            FailedLoginAttempt::log($email, 'credenciales_incorrectas', $userId);
+
+            // Auto-bloqueo si ≥ 5 intentos en 10 minutos desde esta IP
+            if (FailedLoginAttempt::shouldBlockIp($ip)) {
+                BlockedIp::autoBlock($ip, "Bloqueo automático: 5+ intentos fallidos en 10 minutos para '{$email}'");
+                Log::warning("[RF-367] IP {$ip} bloqueada automáticamente por intentos fallidos.", ['email' => $email]);
+            }
+
             return response()->json(['message' => 'Credenciales incorrectas.'], 401);
         }
 
@@ -390,13 +413,32 @@ class AuthController extends Controller
             'code'  => 'required|string|size:6',
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $ip    = $request->ip();
+        $email = $request->email;
+
+        // ─── RF-367: Verificar IP bloqueada antes de validar código ─────────
+        if (BlockedIp::isBlocked($ip)) {
+            FailedLoginAttempt::log($email, 'ip_bloqueada_2fa');
+            return response()->json([
+                'message' => 'Tu dirección IP ha sido bloqueada temporalmente.',
+            ], 429);
+        }
+
+        $user = User::where('email', $email)->first();
 
         if (!$user || !in_array($user->rol_id, [1, 2])) {
             return response()->json(['message' => 'Usuario no válido.'], 401);
         }
 
         if (strtoupper($user->admin_verification_code) !== strtoupper($request->code)) {
+            // Registrar intento fallido de 2FA
+            FailedLoginAttempt::log($email, 'codigo_2fa_incorrecto', $user->id);
+
+            // Auto-bloqueo si acumula ≥ 5 intentos (incluye los del login)
+            if (FailedLoginAttempt::shouldBlockIp($ip)) {
+                BlockedIp::autoBlock($ip, "Bloqueo automático: 5+ intentos fallidos (2FA) para '{$email}'");
+            }
+
             return response()->json(['message' => 'Código incorrecto.'], 401);
         }
 

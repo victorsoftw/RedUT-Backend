@@ -18,7 +18,10 @@ class MarketplaceController extends Controller
     public function index(Request $request)
     {
         $userId = Auth::id();
-        $query = MarketplaceProduct::available()->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category']);
+        $blockedIds = Auth::user()->getBlockedUserIds();
+
+        $query = MarketplaceProduct::available()->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category'])
+            ->whereNotIn('user_id', $blockedIds);
 
         // Filtrar por categoría
         if ($request->has('category_id') && $request->category_id != '') {

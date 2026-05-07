@@ -313,6 +313,22 @@ class UserProfileController extends Controller
             ])
             ->firstOrFail();
 
+        // Verificar si hay bloqueo mutuo
+        $isBlocked = $currentUser->hasBlocked($user->id) || $currentUser->isBlockedBy($user->id);
+
+        if ($isBlocked) {
+            return response()->json([
+                'user' => [
+                    'id' => $user->id,
+                    'nombre' => $user->nombre,
+                    'apellidos' => $user->apellidos,
+                    'username' => $user->username,
+                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                ],
+                'is_blocked' => true,
+            ], 200);
+        }
+
         // Contar posts del usuario
         $postsCount = $user->posts()->count();
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Notification;
 
 class Comment extends Model
 {
@@ -20,6 +21,13 @@ class Comment extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    protected static function booted()
+    {
+        static::deleted(function ($comment) {
+            Notification::where('related_type', 'comment')->where('related_id', $comment->id)->delete();
+        });
+    }
 
     // ============================================
     // RELACIONES

@@ -51,5 +51,17 @@ class AdminSeeder extends Seeder
             'rol_id' => $admin2->id,
             'email_verified_at' => now(),
         ]);
+
+        $admin3 = Rol::where('nombre', 'admin')->first();
+
+        User::create([
+            'nombre' => 'raul',    
+            'username' => 'admin3',
+            'email' => 'raulb0651@gmail.com',
+            'password' => Hash::make('contraseña123'),
+            'carrera_id' => 18,
+            'rol_id' => $admin3->id,
+            'email_verified_at' => now(),
+        ]);
     }
 }

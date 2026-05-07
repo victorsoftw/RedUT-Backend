@@ -16,7 +16,6 @@ class CarrerasSeeder extends Seeder
         $tsu = NivelEstudio::where('nombre', 'tsu')->first();
         $ing = NivelEstudio::where('nombre', 'ingenieria')->first();
         $lic = NivelEstudio::where('nombre', 'licenciatura')->first();
-
         // Dirección: Ciencias Agropecuarias
         $agro = DireccionAcademica::where('codigo', 'DICA')->first();
         $carrerasAgro = [
@@ -34,9 +33,7 @@ class CarrerasSeeder extends Seeder
                     'nombre' => $c['nombre'],
                     'nivel_estudio_id' => $c['nivel_estudio_id'],
                 ]
-            );
-        }
-
+            );}
         // Dirección: Negocios
         $neg = DireccionAcademica::where('codigo', 'DINE')->first();
         $carrerasNeg = [
@@ -58,12 +55,9 @@ class CarrerasSeeder extends Seeder
                     'nombre' => $c['nombre'],
                     'nivel_estudio_id' => $c['nivel_estudio_id'],
                 ]
-            );
-        }
-
+            );}
         // Dirección: Tecnologías de la Información
         $ti = DireccionAcademica::where('codigo', 'DITI')->first();
-
         $carrerasTi = [
             ['nombre' => 'TSU EN TECNOLOGIAS DE LA INFORMACION AREA DESARROLLO DE SOFTWARE MULTIPLATAFORMA', 'codigo' => 'tidsm', 'nivel_estudio_id' => $tsu->id],
             ['nombre' => 'INGENIERIA EN DESARROLLO Y GESTION DE SOFTWARE', 'codigo' => 'idgs', 'nivel_estudio_id' => $ing->id],

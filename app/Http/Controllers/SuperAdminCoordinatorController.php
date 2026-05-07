@@ -51,16 +51,35 @@ class SuperAdminCoordinatorController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nombre'    => 'required|string|max:255',
-            'apellidos' => 'nullable|string|max:255',
-            'email'     => 'required|email|unique:users,email',
-            'password'  => 'required|string|min:8|confirmed',
+            'nombre'     => 'required|string|max:255',
+            'apellidos'  => 'nullable|string|max:255',
+            'email'      => 'required|email|unique:users,email',
+            'username'   => 'sometimes|string|max:255|unique:users,username',
+            'password'   => 'required|string|min:8|confirmed',
+            'carrera_id' => 'sometimes|nullable|exists:carreras,id',
         ]);
 
-        $validated['password'] = Hash::make($validated['password']);
-        $validated['rol_id']   = 3; // Coordinador
-        $validated['estado']   = 'activo';
+        // Generar username si no se proporcionó
+        if (empty($validated['username'])) {
+            $base = strtolower(preg_replace('/\s+/', '', $validated['nombre']));
+            $username = $base;
+            $i = 1;
+            while (User::where('username', $username)->exists()) {
+                $username = $base . $i++;
+            }
+            $validated['username'] = $username;
+        }
+
+        $validated['password']          = Hash::make($validated['password']);
+        $validated['rol_id']            = 3; // Coordinador
+        $validated['estado']            = 'activo';
         $validated['email_verified_at'] = now();
+
+        // Campos requeridos por el schema que no aplican para coordinadores
+        if (empty($validated['carrera_id'])) {
+            $validated['carrera_id'] = 1; // Valor dummy
+        }
+        $validated['nivel_actual'] = 'Ingeniería';
 
         $coordinator = User::create($validated);
 

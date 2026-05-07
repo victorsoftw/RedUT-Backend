@@ -22,7 +22,8 @@ class AdminUserController extends Controller
     public function index(Request $request)
     {
         try {
-            $query = User::with(['carrera', 'rol', 'universidad', 'direccionAcademica', 'profile']);
+            $query = User::with(['carrera', 'rol', 'universidad', 'direccionAcademica', 'profile'])
+                ->where('rol_id', 4); // Solo estudiantes
             
             // ========== FILTROS AVANZADOS ==========
             
@@ -41,10 +42,8 @@ class AdminUserController extends Controller
                 });
             }
             
-            // Filtros individuales
-            if ($request->has('rol_id') && $request->rol_id) {
-                $query->where('rol_id', $request->rol_id);
-            }
+            // Filtros individuales - rol_id fijo a 4 (estudiantes)
+            // No se permite cambiar el rol por parámetro para proteger integridad
             
             if ($request->has('estado') && $request->estado) {
                 $query->where('estado', $request->estado);
@@ -201,8 +200,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_updated',
-                'description' => "Actualizó información del usuario {$user->username}",
+                'tipo' => 'user_updated',
+                'descripcion' => "Actualizó información del usuario {$user->username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);
@@ -243,8 +242,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_deleted',
-                'description' => "Eliminó al usuario {$user->username}",
+                'tipo' => 'user_deleted',
+                'descripcion' => "Eliminó al usuario {$user->username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);
@@ -274,8 +273,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_restored',
-                'description' => "Restauró al usuario {$user->username}",
+                'tipo' => 'user_restored',
+                'descripcion' => "Restauró al usuario {$user->username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);
@@ -313,8 +312,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_password_changed',
-                'description' => "Cambió la contraseña del usuario {$user->username}",
+                'tipo' => 'user_password_changed',
+                'descripcion' => "Cambió la contraseña del usuario {$user->username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);
@@ -348,8 +347,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_status_changed',
-                'description' => "{$action} al usuario {$user->username}",
+                'tipo' => 'user_status_changed',
+                'descripcion' => "{$action} al usuario {$user->username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);
@@ -385,8 +384,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_email_verified',
-                'description' => "Forzó verificación de email del usuario {$user->username}",
+                'tipo' => 'user_email_verified',
+                'descripcion' => "Forzó verificación de email del usuario {$user->username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);
@@ -452,8 +451,8 @@ class AdminUserController extends Controller
             // Registrar actividad
             UserActivity::create([
                 'user_id' => $request->user()->id,
-                'action' => 'user_permanently_deleted',
-                'description' => "Eliminó permanentemente al usuario {$username}",
+                'tipo' => 'user_permanently_deleted',
+                'descripcion' => "Eliminó permanentemente al usuario {$username}",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent()
             ]);

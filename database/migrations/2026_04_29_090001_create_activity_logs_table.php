@@ -23,8 +23,8 @@ return new class extends Migration
             // Usuario que realizó la acción (puede ser null si fue el sistema)
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
 
-            // Tipo de acción realizada
-            $table->string('tipo', 100)->index();
+            // Tipo de acción realizada — VARCHAR(150) para soportar cualquier acción
+            $table->string('tipo', 150)->index();
 
             // Descripción legible
             $table->text('descripcion');

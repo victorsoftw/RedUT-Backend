@@ -21,7 +21,10 @@ class CommentController extends Controller
             return response()->json(['comments' => [], 'message' => 'No autorizado'], 403);
         }
 
+        $blockedIds = $user->getBlockedUserIds();
+
         $comments = Comment::where('post_id', $postId)
+            ->whereNotIn('user_id', $blockedIds)
             ->with(['user:id,nombre,apellidos,username,foto'])
             ->orderBy('created_at', 'asc')
             ->get();
@@ -38,8 +41,9 @@ class CommentController extends Controller
 
         $baseUrl = config('app.url');
 
-        $formatted = $comments->map(function($comment) use ($user, $userCommentLikes, $baseUrl) {
+        $formatted = $comments->map(function($comment) use ($user, $userCommentLikes, $baseUrl, $blockedIds) {
             $replies = CommentReply::where('comment_id', $comment->id)
+                ->whereNotIn('user_id', $blockedIds)
                 ->with(['user:id,nombre,apellidos,username,foto'])
                 ->orderBy('created_at', 'asc')
                 ->get();
@@ -128,7 +132,7 @@ class CommentController extends Controller
                 $user->nombre . ' comentó en tu publicación.',
                 'post',
                 $postId,
-                ['username' => $user->username]
+                ['username' => $user->username, 'url' => "/post/{$postId}"]
             ));
         }
 
@@ -209,7 +213,7 @@ class CommentController extends Controller
                     $user->nombre . ' le dio me gusta a tu comentario.',
                     'comment',
                     $comment->id,
-                    ['username' => $user->username]
+                    ['username' => $user->username, 'url' => "/post/{$postId}"]
                 ));
             }
         }
@@ -252,7 +256,7 @@ class CommentController extends Controller
                 $user->nombre . ' respondió a tu comentario.',
                 'comment_reply',
                 $reply->id,
-                ['username' => $user->username]
+                ['username' => $user->username, 'url' => "/post/{$postId}"]
             ));
         }
 
@@ -325,13 +329,14 @@ class CommentController extends Controller
             Log::info('➕ Like en respuesta creado', ['like_id' => $created->id]);
 
             if ($reply->user_id !== $user->id) {
+                $post_id_for_url = \App\Models\Comment::where('id', $reply->comment_id)->value('post_id');
                 event(new UserGeneratedNotification(
                     $reply->user_id,
                     'comment_like',
                     $user->nombre . ' le dio me gusta a tu respuesta.',
                     'comment_reply',
                     $reply->id,
-                    ['username' => $user->username]
+                    ['username' => $user->username, 'url' => "/post/{$post_id_for_url}"]
                 ));
             }
         }

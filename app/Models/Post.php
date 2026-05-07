@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Notification;
 
 class Post extends Model
 {
@@ -21,6 +22,13 @@ class Post extends Model
         'video_duracion' => 'integer',
         'video_tamano_mb' => 'decimal:2',
     ];
+
+    protected static function booted()
+    {
+        static::deleted(function ($post) {
+            Notification::where('related_type', 'post')->where('related_id', $post->id)->delete();
+        });
+    }
 
     // ============================================
     // RELACIONES

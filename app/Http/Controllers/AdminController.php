@@ -84,13 +84,8 @@ class AdminController extends Controller
                 ->groupBy('tipo')
                 ->get();
                 
-            // Dispositivos más usados
-            $topDevices = User::select('device_type', DB::raw('count(*) as count'))
-                ->whereNotNull('device_type')
-                ->groupBy('device_type')
-                ->orderBy('count', 'desc')
-                ->limit(5)
-                ->get();
+            // Dispositivos más usados (omitido: columna device_type no existe en esta versión)
+            $topDevices = [];
 
             return response()->json([
                 'success' => true,
@@ -118,7 +113,7 @@ class AdminController extends Controller
                         // RF-296: Ver usuarios más activos (por publicaciones)
                         'top_active_users' => User::withCount('posts')->orderBy('posts_count', 'desc')->limit(5)->get(['id', 'username', 'nombre']),
                         // RF-297: Ver usuarios más reportados
-                        'top_reported_users' => User::withCount('reportsReceived')->orderBy('reports_received_count', 'desc')->limit(5)->get(['id', 'username', 'nombre']),
+                        'top_reported_users' => User::where('rol_id', 4)->withCount('reportsReceived')->orderBy('reports_received_count', 'desc')->limit(5)->get(['id', 'username', 'nombre']),
                         // RF-298: Ver publicaciones más populares
                         'top_popular_posts' => Post::withCount('likes')->orderBy('likes_count', 'desc')->limit(5)->get(['id', 'texto'])
                     ],
@@ -255,7 +250,7 @@ class AdminController extends Controller
     public function realTimeStats()
     {
         try {
-            $onlineUsers = User::where('last_seen', '>=', Carbon::now()->subMinutes(5))->count();
+            $onlineUsers = User::where('last_seen_at', '>=', Carbon::now()->subMinutes(5))->count();
             $postsLastHour = Post::where('created_at', '>=', Carbon::now()->subHour())->count();
             $commentsLastHour = Comment::where('created_at', '>=', Carbon::now()->subHour())->count();
             

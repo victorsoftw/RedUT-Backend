@@ -52,13 +52,29 @@ class SuperAdminAdminController extends Controller
             'nombre'    => 'required|string|max:255',
             'apellidos' => 'nullable|string|max:255',
             'email'     => 'required|email|unique:users,email',
+            'username'  => 'sometimes|string|max:255|unique:users,username',
             'password'  => 'required|string|min:8|confirmed',
         ]);
 
-        $validated['password'] = Hash::make($validated['password']);
-        $validated['rol_id']   = 2; // Admin
-        $validated['estado']   = 'activo';
+        // Generar username si no se proporcionó
+        if (empty($validated['username'])) {
+            $base = strtolower(preg_replace('/\s+/', '', $validated['nombre']));
+            $username = $base;
+            $i = 1;
+            while (User::where('username', $username)->exists()) {
+                $username = $base . $i++;
+            }
+            $validated['username'] = $username;
+        }
+
+        $validated['password']          = Hash::make($validated['password']);
+        $validated['rol_id']            = 2;  // Admin (fijo, no se puede crear otro superadmin)
+        $validated['estado']            = 'activo';
         $validated['email_verified_at'] = now();
+
+        // Campos requeridos por el schema de users que no aplican para admins
+        $validated['carrera_id']   = 1;          // Valor dummy - admins no tienen carrera real
+        $validated['nivel_actual'] = 'Ingeniería'; // Valor por defecto requerido por ENUM
 
         $admin = User::create($validated);
 

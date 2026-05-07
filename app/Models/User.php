@@ -435,6 +435,25 @@ public function block($userId)
     }
 
     /**
+     * Obtener todos los IDs de usuarios con los que hay bloqueo mutuo
+     * (los que bloqueé + los que me bloquearon).
+     */
+    public function getBlockedUserIds(): array
+    {
+        $blockedByMe = DB::table('blocked_users')
+            ->where('user_id', $this->id)
+            ->pluck('blocked_user_id')
+            ->toArray();
+
+        $blockedMe = DB::table('blocked_users')
+            ->where('blocked_user_id', $this->id)
+            ->pluck('user_id')
+            ->toArray();
+
+        return array_unique(array_merge($blockedByMe, $blockedMe));
+    }
+
+    /**
      * Comprueba si el usuario ya es considerado "graduado" (pasó 1 mes desde su fecha esperada)
      */
     public function isGraduated(): bool

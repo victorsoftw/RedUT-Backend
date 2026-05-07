@@ -29,10 +29,16 @@ class MessageController extends Controller
             return response()->json(['conversations' => []], 403);
         }
 
+        $blockedIds = $user->getBlockedUserIds();
+
         // RF-060: Lista de conversaciones activas
         // RF-056: Ocultar o eliminar si el otro usuario se graduó
-        $conversations = Conversation::where('user1_id', $user->id)
-            ->orWhere('user2_id', $user->id)
+        $conversations = Conversation::where(function($q) use ($user) {
+                $q->where('user1_id', $user->id)
+                  ->orWhere('user2_id', $user->id);
+            })
+            ->whereNotIn('user1_id', $blockedIds)
+            ->whereNotIn('user2_id', $blockedIds)
             ->with(['user1' => function($q){
                 $q->select('id','nombre','apellidos','username','foto','fecha_graduacion_esperada');
             }, 'user2' => function($q){
@@ -334,6 +340,11 @@ class MessageController extends Controller
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
+        // --- Validar si hay bloqueo mutuo ---
+        if ($user->hasBlocked($otherUserId) || $user->isBlockedBy($otherUserId)) {
+            return response()->json(['message' => 'No puedes enviar mensajes a este usuario.'], 403);
+        }
+
         // --- VALIDACIONES DE REGLAS (RF-057, RF-058, RF-059, RF-073) ---
         $isFriend = $user->isFriendWith($otherUserId);
 
@@ -372,7 +383,7 @@ class MessageController extends Controller
                     $user->nombre . ' te ha enviado una solicitud de mensaje.',
                     'message_request',
                     $msgReq->id,
-                    ['username' => $user->username]
+                    ['username' => $user->username, 'sender_id' => $user->id]
                 ));
 
             } else {
@@ -431,7 +442,7 @@ class MessageController extends Controller
                 $user->nombre . ' te ha enviado un mensaje.',
                 'message',
                 $message->id,
-                ['username' => $user->username, 'conversation_id' => $conversationId]
+                ['username' => $user->username, 'conversation_id' => $conversationId, 'sender_id' => $user->id]
             ));
         }
         
@@ -457,6 +468,17 @@ class MessageController extends Controller
 
         if ($message->sender_id !== $user->id) {
             return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        if ($message->leido) {
+            if (!$message->leido_at) {
+                return response()->json(['message' => 'No puedes editar un mensaje que ya fue leído.'], 400);
+            }
+            
+            $leidoAt = \Carbon\Carbon::parse($message->leido_at);
+            if (now()->diffInMinutes($leidoAt) > 10) {
+                return response()->json(['message' => 'No puedes editar un mensaje que fue leído hace más de 10 minutos.'], 400);
+            }
         }
 
         $request->validate(['contenido' => 'required|string|max:2000']);
@@ -500,9 +522,16 @@ class MessageController extends Controller
             if ($message->sender_id !== $user->id) {
                 return response()->json(['message' => 'Solo puedes eliminar para todos los mensajes que has enviado.'], 403);
             }
-            // Si el otro usuario ya lo vio, Laravel puede o no restringirlo. "Eliminar para ambos si aun no lo ha visto".
+            // Validar que no haya pasado más de 10 minutos desde que fue leído
             if ($message->leido) {
-                return response()->json(['message' => 'No puedes eliminar este mensaje para todos porque ya fue leído.'], 400);
+                if (!$message->leido_at) {
+                    return response()->json(['message' => 'No puedes eliminar este mensaje para todos porque ya fue leído.'], 400);
+                }
+                
+                $leidoAt = \Carbon\Carbon::parse($message->leido_at);
+                if (now()->diffInMinutes($leidoAt) > 10) {
+                    return response()->json(['message' => 'No puedes eliminar este mensaje para todos porque fue leído hace más de 10 minutos.'], 400);
+                }
             }
 
             $message->deleted_for_all_at = now();

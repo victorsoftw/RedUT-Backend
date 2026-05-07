@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Notification;
 
 class CommentReply extends Model
 {
@@ -13,6 +14,13 @@ class CommentReply extends Model
         'contenido',
         'reply_to_user_id',
     ];
+
+    protected static function booted()
+    {
+        static::deleted(function ($reply) {
+            Notification::where('related_type', 'comment_reply')->where('related_id', $reply->id)->delete();
+        });
+    }
 
     public function comment()
     {

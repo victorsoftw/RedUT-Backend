@@ -26,9 +26,12 @@ class PostController extends Controller
         $filter = $request->input('filter', 'todos');
         $perPage = $request->input('per_page', 10);
 
+        $blockedIds = $user->getBlockedUserIds();
+
         $query = Post::with(['user.carrera', 'images'])
             ->withCount('likes')
-            ->whereHas('user', fn($q) => $q->where('rol_id', 4)->where('estado', 'activo'));
+            ->whereHas('user', fn($q) => $q->where('rol_id', 4)->where('estado', 'activo'))
+            ->whereNotIn('user_id', $blockedIds);
 
         if ($filter === 'siguiendo') {
             $followingIds = DB::table('followers')->where('follower_id', $user->id)->pluck('followed_id')->toArray();
@@ -153,7 +156,7 @@ class PostController extends Controller
                                 $user->nombre . ' te ha mencionado en una publicación.',
                                 'post',
                                 $post->id,
-                                ['username' => $user->username]
+                                ['username' => $user->username, 'url' => "/post/{$post->id}"]
                             ));
                         }
                     }
@@ -251,7 +254,7 @@ class PostController extends Controller
                 $user->nombre . ' le dio me gusta a tu publicación.',
                 'post',
                 $post->id,
-                ['username' => $user->username]
+                ['username' => $user->username, 'url' => "/post/{$post->id}"]
             ));
         }
 
@@ -286,7 +289,7 @@ class PostController extends Controller
             $user->nombre . ' ha reaccionado ' . $request->emoji . ' a tu publicación.',
             'post',
             $post->id,
-            ['username' => $user->username, 'emoji' => $request->emoji]
+            ['username' => $user->username, 'emoji' => $request->emoji, 'url' => "/post/{$post->id}"]
         ));
     }
 
@@ -336,6 +339,14 @@ class PostController extends Controller
                 'message' => 'Usuario no encontrado',
                 'posts' => []
             ], 404);
+        }
+
+        // Verificar si hay bloqueo
+        if ($currentUser->hasBlocked($userId) || $currentUser->isBlockedBy($userId)) {
+            return response()->json([
+                'posts' => [],
+                'total' => 0,
+            ], 200);
         }
 
         // Obtener posts del usuario
