@@ -1,21 +1,29 @@
-*
-!private/
-!public/
-!.gitignore
-.env
-compiled.php
-config.php
-down
-events.scanned.php
-maintenance.php
-routes.php
-routes.scanned.php
-schedule-*
-services.json
-
+# Carpetas de dependencias
 /vendor
 /node_modules
-/storage/framework/cache 
-/storage
-/logs
-/bootstrap/cache
+
+# Configuración y Secretos (CRÍTICO)
+.env
+.env.backup
+.phpunit.result.cache
+
+# Almacenamiento y Logs
+/storage/*
+!/storage/app
+!/storage/framework
+!/storage/logs
+*.log
+
+# Cache de Laravel
+/bootstrap/cache/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+
+# Archivos públicos generados
+/public/storage
+/public/hot
+
+# Otros
+compiled.php
+config.php
