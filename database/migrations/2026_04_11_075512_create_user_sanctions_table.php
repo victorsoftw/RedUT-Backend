@@ -6,19 +6,16 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('user_sanctions', function (Blueprint $table) {
             $table->id();
             
-            // Usuario sancionado (RF-278 a RF-287)
+            // Usuario sancionado
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             
-            // Admin que aplicó la sanción
-            $table->foreignId('sanctioned_by')->constrained('users')->nullOnDelete();
+            // Admin que sancionó
+            $table->foreignId('sanctioned_by')->constrained('users')->cascadeOnDelete();
             
             // Tipo de sanción
             $table->enum('tipo', [
@@ -27,35 +24,34 @@ return new class extends Migration
                 'suspension_permanente'
             ]);
             
-            // Motivo de la sanción
+            // Motivo
             $table->text('razon');
             
             // Fechas
             $table->timestamp('fecha_inicio');
-            $table->timestamp('fecha_fin')->nullable(); // Solo para suspensión temporal
+            $table->timestamp('fecha_fin')->nullable();
             
-            // Estado de la sanción
-            $table->boolean('activa')->default(true);
+            // Estado (mejor que boolean activa)
+            $table->enum('estado', ['activa', 'revocada', 'cumplida'])->default('activa');
             
-            // Reactivación (RF-281)
-            $table->foreignId('reactivada_por')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('reactivada_at')->nullable();
+            // Reporte relacionado (opcional)
+            $table->foreignId('related_report_id')->nullable()->constrained('reports')->nullOnDelete();
             
-            // Timestamps
+            // Revocación
+            $table->foreignId('revoked_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('revoked_at')->nullable();
+            
             $table->timestamps();
             
             // Índices
             $table->index('user_id');
+            $table->index('sanctioned_by');
             $table->index('tipo');
-            $table->index('activa');
+            $table->index('estado');
             $table->index('fecha_fin');
-            $table->index('created_at');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('user_sanctions');

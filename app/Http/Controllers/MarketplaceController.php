@@ -294,6 +294,31 @@ class MarketplaceController extends Controller
     }
 
     /**
+     * Productos guardados del usuario autenticado (RF-131)
+     */
+    public function favorites()
+    {
+        $user    = Auth::user();
+        $userId  = $user->id;
+        $baseUrl = config('app.url');
+
+        $products = MarketplaceProduct::whereHas('favorites', function ($q) use ($userId) {
+                $q->where('user_id', $userId);
+            })
+            ->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category'])
+            ->recent()
+            ->paginate(20);
+
+        $formatted = $products->through(function ($p) use ($userId, $baseUrl) {
+            $summary = $this->formatProductSummary($p, $userId, $baseUrl);
+            $summary['is_favorited'] = true; // Siempre true en este endpoint
+            return $summary;
+        });
+
+        return response()->json($formatted);
+    }
+
+    /**
      * Alternar favorito (RF-131)
      */
     public function toggleFavorite($id)

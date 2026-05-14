@@ -35,13 +35,13 @@ return new class extends Migration
             $table->enum('estado', ['pendiente', 'en_revision', 'resuelto', 'rechazado'])->default('pendiente');
 
             // RF-269: Notas internas del admin
-            $table->text('notas_admin')->nullable()->after('descripcion');
+            $table->text('notas_admin')->nullable();
             
             // Admin que resolvió el reporte
-            $table->foreignId('resuelto_por')->nullable()->constrained('users')->nullOnDelete()->after('estado');
+            $table->foreignId('resuelto_por')->nullable()->constrained('users')->nullOnDelete();
             
             // Cuándo se resolvió
-            $table->timestamp('resuelto_at')->nullable()->after('resuelto_por');
+            $table->timestamp('resuelto_at')->nullable();
                         
             $table->timestamps();
 

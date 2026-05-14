@@ -252,6 +252,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('marketplace')->group(function () {
         Route::get('/', [MarketplaceController::class, 'index']);
         Route::get('/my-products', [MarketplaceController::class, 'myProducts']);
+        Route::get('/favorites', [MarketplaceController::class, 'favorites']); // RF-131 — DEBE IR ANTES DE /{id}
         Route::post('/', [MarketplaceController::class, 'store']);
         Route::get('/{id}', [MarketplaceController::class, 'show']);
         Route::put('/{id}', [MarketplaceController::class, 'update']);
