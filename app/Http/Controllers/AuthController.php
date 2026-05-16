@@ -348,27 +348,30 @@ class AuthController extends Controller
         // Registrar/actualizar dispositivo
         $userAgent  = $request->header('User-Agent') ?? 'Unknown';
         $ipAddress  = $request->ip();
+        $deviceName = $this->parseDeviceName($userAgent);
+
+        // Verificar si es el primer inicio de sesión en la historia de la cuenta
+        $isFirstDevice = UserDevice::where('user_id', $user->id)->count() === 0;
 
         $deviceExists = UserDevice::where('user_id', $user->id)
             ->where('user_agent', $userAgent)
-            ->where('ip_address', $ipAddress)
             ->exists();
 
         $device = UserDevice::updateOrCreate(
             [
                 'user_id'    => $user->id,
                 'user_agent' => $userAgent,
-                'ip_address' => $ipAddress,
             ],
             [
-                'device_name' => $this->parseDeviceName($userAgent),
+                'device_name'  => $deviceName,
+                'ip_address'   => $ipAddress,
                 'last_used_at' => now(),
                 'trusted'      => false,
                 'token_id'     => $accessToken->id,
             ]
         );
 
-        if (!$deviceExists) {
+        if (!$deviceExists && !$isFirstDevice) {
             // RF-092 y RF-093: Notificar por UI y Correo el inicio desde nuevo dispositivo
             event(new \App\Events\UserGeneratedNotification(
                 $user->id,

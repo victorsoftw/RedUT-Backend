@@ -86,7 +86,20 @@ class MessageController extends Controller
                 ] : null,
                 'unread_count' => $conv->unreadCount($user->id),
                 'updated_at' => $conv->last_message_at?->diffForHumans() ?? $conv->updated_at->diffForHumans(),
+                'is_my_pending_request' => false,
+                'sent_messages_count' => 0,
             ];
+
+            // Check for pending request
+            $pendingReq = \App\Models\MessageRequest::where('sender_id', $user->id)
+                ->where('receiver_id', $otherUser->id)
+                ->where('estado', 'pendiente')
+                ->first();
+
+            if ($pendingReq) {
+                $activeConversations[count($activeConversations) - 1]['is_my_pending_request'] = true;
+                $activeConversations[count($activeConversations) - 1]['sent_messages_count'] = $pendingReq->messages_count;
+            }
         }
 
         return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
@@ -235,8 +248,22 @@ class MessageController extends Controller
                     'username' => $otherUser->username,
                     'foto' => $otherUser->foto ? $baseUrl . '/storage/' . $otherUser->foto : null,
                 ],
+                'is_my_pending_request' => false,
+                'sent_messages_count' => 0,
             ]
-        ], 200);
+        ]);
+
+        $pendingReq = \App\Models\MessageRequest::where('sender_id', $currentUser->id)
+            ->where('receiver_id', $otherUser->id)
+            ->where('estado', 'pendiente')
+            ->first();
+
+        if ($pendingReq) {
+            $response['conversation']['is_my_pending_request'] = true;
+            $response['conversation']['sent_messages_count'] = $pendingReq->messages_count;
+        }
+
+        return response()->json($response, 200);
     }
 
     public function messages($conversationId)

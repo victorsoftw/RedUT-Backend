@@ -22,7 +22,7 @@ return [
     'allowed_origins' => [
         'http://localhost:5173',           // Vite dev
         'http://127.0.0.1:5173',
-        'https://localhost:8001',    
+        'http://localhost:8000',    
     ],
 
     'allowed_origins_patterns' => [

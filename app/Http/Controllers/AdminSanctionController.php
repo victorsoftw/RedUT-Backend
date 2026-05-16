@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\UserSanction;
 use App\Models\User;
-use App\Models\Message;
+use App\Events\UserGeneratedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -72,15 +72,15 @@ class AdminSanctionController extends Controller
                 'activa' => false // Las advertencias no tienen duración activa
             ]);
 
-            // 2. Enviar mensaje del sistema al usuario (Simulando mensaje de cuenta oficial)
-            // Asumiendo que el admin tiene permiso de crear un registro de Message.
-            Message::create([
-                'conversation_id' => null, // O usar un ID de conversación del sistema si existe
-                'sender_id' => $admin->id,
-                'receiver_id' => $user->id,
-                'contenido' => "⚠️ ADVERTENCIA OFICIAL: " . $request->mensaje,
-                'leido' => false
-            ]);
+            // 2. Notificar al usuario mediante el sistema de notificaciones
+            event(new UserGeneratedNotification(
+                $user->id,
+                'security_alert',
+                '⚠️ ADVERTENCIA OFICIAL: ' . $request->mensaje,
+                'sanction',
+                $sanction->id,
+                ['razon' => $request->razon, 'issued_by' => $admin->username]
+            ));
 
             DB::commit();
 

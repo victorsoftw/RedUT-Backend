@@ -116,6 +116,76 @@ class PostController extends Controller
         return response()->json($posts, 200);
     }
 
+    public function show($id)
+    {
+        $user = Auth::user();
+        if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
+
+        $blockedIds = $user->getBlockedUserIds();
+
+        $post = Post::with(['user.carrera', 'images'])
+            ->withCount('likes')
+            ->whereNotIn('user_id', $blockedIds)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $userLiked = Like::where('user_id', $user->id)->where('post_id', $post->id)->exists();
+        $userReaction = Reaction::where('user_id', $user->id)->where('post_id', $post->id)->first();
+
+        $commentsCount = DB::table('comments')->where('post_id', $post->id)->count();
+        $repliesCount = DB::table('comment_replies')
+            ->join('comments', 'comment_replies.comment_id', '=', 'comments.id')
+            ->where('comments.post_id', $post->id)
+            ->count();
+
+        $reactionStats = DB::table('reactions')
+            ->select('emoji', DB::raw('COUNT(*) as count'))
+            ->where('post_id', $post->id)
+            ->groupBy('emoji')
+            ->get();
+
+        $baseUrl = config('app.url');
+
+        $totalComments = $commentsCount + $repliesCount;
+        
+        $reactions = [];
+        $reactionsTotal = 0;
+        foreach ($reactionStats as $stat) {
+            $reactions[$stat->emoji] = $stat->count;
+            $reactionsTotal += $stat->count;
+        }
+
+        $formatted = [
+            'id' => $post->id,
+            'texto' => $post->texto,
+            'created_at' => $post->created_at->diffForHumans(),
+            'created_at_full' => $post->created_at->format('d/m/Y H:i'),
+            'likes_count' => $post->likes_count,
+            'comments_count' => $totalComments,
+            'user_liked' => $userLiked,
+            'user_reaction' => $userReaction->emoji ?? null,
+            'reactions' => $reactions,
+            'reactions_total' => $reactionsTotal,
+            'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
+                'id' => $i->id,
+                'url' => $baseUrl . '/storage/' . $i->imagen_url
+            ])->values()->toArray(),
+            'author' => [
+                'id' => $post->user->id,
+                'nombre' => $post->user->nombre,
+                'apellidos' => $post->user->apellidos ?? '',
+                'username' => $post->user->username,
+                'foto' => $post->user->foto ? $baseUrl . '/storage/' . $post->user->foto : null,
+                'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
+            ],
+            'can_edit' => $post->user_id === $user->id,
+            'can_delete' => $post->user_id === $user->id,
+        ];
+
+        return response()->json($formatted, 200);
+    }
+
     public function store(Request $request)
     {
         $user = Auth::user();

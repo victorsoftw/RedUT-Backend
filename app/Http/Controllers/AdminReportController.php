@@ -20,8 +20,8 @@ class AdminReportController extends Controller
         $dateTo = $request->get('date_to');
 
         $query = Report::with([
-            'reporter:id,nombre,username,email',
-            'reportedUser:id,nombre,username,email'
+            'reporter:id,nombre,apellidos,username,email,foto',
+            'reportedUser:id,nombre,apellidos,username,email,matricula,foto'
         ]);
 
         if ($estado) {
