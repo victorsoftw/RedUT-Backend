@@ -16,7 +16,6 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->date('birthday')->nullable();
             $table->text('description')->nullable();
-            // AGREGAR ENUM
             $table->enum('estado_sentimental', [
                 'solter@',
                 'en_relacion',

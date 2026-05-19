@@ -85,4 +85,29 @@ class ReportController extends Controller
 
         return response()->json(['message' => 'Estado del reporte actualizado', 'report' => $report]);
     }
+    /**
+     * RF-111 (Sanciones): Ver mis sanciones recibidas
+     * Según el plan: el usuario ve advertencias, suspensiones temporales y su motivo.
+     */
+    public function mySanctions()
+    {
+        $sanctions = \App\Models\UserSanction::where('user_id', Auth::id())
+            ->whereIn('tipo', ['advertencia', 'suspension_temporal'])
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($s) {
+                return [
+                    'id'          => $s->id,
+                    'tipo'        => $s->tipo,                          // 'advertencia' | 'suspension_temporal'
+                    'razon'       => $s->razon,
+                    'activa'      => $s->activa,
+                    'fecha_inicio' => $s->fecha_inicio?->format('d/m/Y'),
+                    'fecha_fin'   => $s->fecha_fin?->format('d/m/Y'),   // null si es advertencia
+                    'expirada'    => $s->hasExpired(),
+                    'created_at'  => $s->created_at->diffForHumans(),
+                ];
+            });
+
+        return response()->json(['sanctions' => $sanctions], 200);
+    }
 }

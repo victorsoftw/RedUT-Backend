@@ -188,7 +188,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{userId}/follow-status', [FollowerController::class, 'status']); // Estado de seguimiento
     Route::get('/users/suggestions', [FollowerController::class, 'suggestions']); // Sugerencias de amigos
     
-
+    // Solicitudes de seguimiento (Cuentas Privadas)
+    Route::post('/users/{userId}/accept-follow', [FollowerController::class, 'acceptRequest']);
+    Route::post('/users/{userId}/reject-follow', [FollowerController::class, 'rejectRequest']);
+    Route::delete('/users/{userId}/remove-follower', [FollowerController::class, 'removeFollower']);
+    
     // Mis listas (sin parámetro = usuario actual)
     Route::get('/following', [FollowerController::class, 'following']); // Mis seguidos
     Route::get('/followers', [FollowerController::class, 'followers']); // Mis seguidores
@@ -243,9 +247,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
     
 
-    // Reportes
+    // Reportes y Sanciones (módulo "Mis Reportes y Sanciones" del plan)
     Route::post('/reports', [ReportController::class, 'store']);
     Route::get('/reports/my', [ReportController::class, 'myReports']);
+    Route::get('/sanctions/my', [ReportController::class, 'mySanctions']);
 
 
     // Marketplace

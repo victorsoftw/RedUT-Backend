@@ -24,30 +24,35 @@ class UserSettingController extends Controller
     public function update(Request $request)
     {
         $request->validate([
-            'dark_mode' => 'nullable|boolean',
-            'email_notifications' => 'nullable|boolean',
-            'push_notifications' => 'nullable|boolean',
             'show_online_status' => 'nullable|boolean',
-            'allow_friend_requests' => 'nullable|boolean',
-            'allow_tagging' => 'nullable|boolean',
             'private_account' => 'nullable|boolean',
-            'language' => 'nullable|string|in:es,en,fr,de', // puedes ampliar idiomas
+            'allow_message_requests' => 'nullable|boolean',
+            'allow_tagging' => 'nullable|string|in:todos,amigos',
+            'notification_preferences' => 'nullable|array',
         ]);
 
         /** @var \App\Models\User $user */
         $user = Auth::user();
         $settings = $user->settings ?? $user->settings()->create([]);
 
+        // Revisar si hubo un cambio en private_account
+        $wasPrivate = $settings->private_account;
+        $isPrivateNow = $request->input('private_account', $wasPrivate);
+
         $settings->update($request->only([
-            'dark_mode',
-            'email_notifications',
-            'push_notifications',
             'show_online_status',
-            'allow_friend_requests',
-            'allow_tagging',
             'private_account',
-            'language',
+            'allow_message_requests',
+            'allow_tagging',
+            'notification_preferences',
         ]));
+
+        // Si se cambia de cuenta privada a pública, aceptar todas las solicitudes pendientes
+        if ($wasPrivate && !$isPrivateNow) {
+            \App\Models\Follower::where('followed_id', $user->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'accepted']);
+        }
 
         return response()->json([
             'message' => 'Configuraciones actualizadas',

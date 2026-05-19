@@ -108,6 +108,7 @@ class UserProfileController extends Controller
             'website' => 'nullable|url|max:255',
             'description' => 'nullable|string|max:500',
             'sentimental_status_id' => 'nullable|exists:sentimental_statuses,id',
+            'estado_sentimental' => 'nullable|in:solter@,en_relacion,casad@,divorciad@,viud@,es_complicado,prefiero_no_decir',
             'actividad_extracurricular_id' => 'nullable|exists:actividades_extracurriculares,id',
             // privacidad
             'show_name' => 'sometimes|boolean',
@@ -158,6 +159,7 @@ class UserProfileController extends Controller
             'website',
             'description',
             'sentimental_status_id',
+            'estado_sentimental',
             'actividad_extracurricular_id',
         ]);
 
@@ -196,9 +198,6 @@ class UserProfileController extends Controller
             'profile' => $profile->fresh(),
             'user' => $user->fresh(),
         ], 200);
-
-        $profile->update(['show_username' => true]); // FORZAR siempre visible
-
     }
 
     /**

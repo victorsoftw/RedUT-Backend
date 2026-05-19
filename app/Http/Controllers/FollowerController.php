@@ -55,11 +55,35 @@ class FollowerController extends Controller
             ], 400);
         }
 
+        // Verificar si la cuenta es privada
+        $userToFollow->load('settings');
+        $isPrivate = $userToFollow->settings && $userToFollow->settings->private_account;
+        $status = $isPrivate ? 'pending' : 'accepted';
+
         // Crear el seguimiento
         Follower::create([
             'follower_id' => $currentUser->id,
-            'followed_id' => $userId
+            'followed_id' => $userId,
+            'status' => $status
         ]);
+
+        if ($isPrivate) {
+            // RF-074: Notificación de solicitud de seguimiento
+            event(new UserGeneratedNotification(
+                $userId, 
+                'follow_request', 
+                $currentUser->nombre . ' ' . $currentUser->apellidos . ' quiere seguirte.', 
+                'user', 
+                $currentUser->id, 
+                ['username' => $currentUser->username] 
+            ));
+
+            return response()->json([
+                'message' => 'Solicitud de seguimiento enviada',
+                'following' => false,
+                'pending' => true
+            ], 200);
+        }
 
         // RF-074: Disparar notificación de nuevo seguidor
         event(new UserGeneratedNotification(
@@ -100,8 +124,57 @@ class FollowerController extends Controller
 
         return response()->json([
             'message' => 'Usuario seguido correctamente',
-            'following' => true
+            'following' => true,
+            'pending' => false
         ], 200);
+    }
+
+    /**
+     * Aceptar solicitud de seguimiento
+     */
+    public function acceptRequest(Request $request, $userId)
+    {
+        $currentUser = Auth::user();
+        
+        $follower = Follower::where('follower_id', $userId)
+            ->where('followed_id', $currentUser->id)
+            ->where('status', 'pending')
+            ->first();
+            
+        if (!$follower) {
+            return response()->json(['message' => 'Solicitud no encontrada'], 404);
+        }
+        
+        $follower->update(['status' => 'accepted']);
+        
+        // Verificar amigos mutuos (RF-082)
+        $isFollowedBy = Follower::where('follower_id', $currentUser->id)
+            ->where('followed_id', $userId)
+            ->where('status', 'accepted')
+            ->exists();
+            
+        if ($isFollowedBy) {
+            // Disparar a AMBOS sobre amistad desbloqueada
+            event(new UserGeneratedNotification($userId, 'friendship_unlocked', 'Tú y ' . $currentUser->nombre . ' ahora son amigos mutuos.', 'user', $currentUser->id, []));
+            event(new UserGeneratedNotification($currentUser->id, 'friendship_unlocked', 'Tú y un usuario ahora son amigos mutuos.', 'user', $userId, []));
+        }
+        
+        return response()->json(['message' => 'Solicitud aceptada'], 200);
+    }
+    
+    /**
+     * Rechazar solicitud de seguimiento
+     */
+    public function rejectRequest(Request $request, $userId)
+    {
+        $currentUser = Auth::user();
+        
+        $deleted = Follower::where('follower_id', $userId)
+            ->where('followed_id', $currentUser->id)
+            ->where('status', 'pending')
+            ->delete();
+            
+        return response()->json(['message' => 'Solicitud rechazada'], 200);
     }
 
     /**
@@ -135,6 +208,28 @@ class FollowerController extends Controller
     }
 
     /**
+     * Eliminar un seguidor (Mi lista de seguidores)
+     */
+    public function removeFollower(Request $request, $userId)
+    {
+        $currentUser = Auth::user();
+
+        $deleted = Follower::where('follower_id', $userId)
+            ->where('followed_id', $currentUser->id)
+            ->delete();
+
+        if (!$deleted) {
+            return response()->json([
+                'message' => 'Este usuario no te sigue'
+            ], 400);
+        }
+
+        return response()->json([
+            'message' => 'Seguidor eliminado',
+        ], 200);
+    }
+
+    /**
      * Obtener estado de seguimiento (SOLO ESTUDIANTES)
      */
     public function status(Request $request, $userId)
@@ -151,10 +246,17 @@ class FollowerController extends Controller
 
         $following = Follower::where('follower_id', $currentUser->id)
             ->where('followed_id', $userId)
+            ->where('status', 'accepted')
+            ->exists();
+
+        $pending = Follower::where('follower_id', $currentUser->id)
+            ->where('followed_id', $userId)
+            ->where('status', 'pending')
             ->exists();
 
         return response()->json([
-            'following' => $following
+            'following' => $following,
+            'pending' => $pending
         ], 200);
     }
 
@@ -190,6 +292,7 @@ class FollowerController extends Controller
         $following = $targetUser->following()
             ->where('estado', 'activo')
             ->where('rol_id', 4) // SOLO ESTUDIANTES
+            ->where('followers.status', 'accepted') // SOLO ACEPTADOS
             ->with('profile')
             ->get()
             ->map(function($user) {
@@ -239,6 +342,7 @@ class FollowerController extends Controller
         $followers = $targetUser->followers()
             ->where('estado', 'activo')
             ->where('rol_id', 4) // SOLO ESTUDIANTES
+            ->where('followers.status', 'accepted') // SOLO ACEPTADOS
             ->with('profile')
             ->get()
             ->map(function($user) {
@@ -276,6 +380,7 @@ class FollowerController extends Controller
         // Obtener IDs que ya sigue
         $followingIds = DB::table('followers')
             ->where('follower_id', $currentUser->id)
+            ->where('status', 'accepted')
             ->pluck('followed_id')
             ->toArray();
 
@@ -340,8 +445,8 @@ class FollowerController extends Controller
             return response()->json(['users' => [], 'message' => 'Usuario no encontrado'], 404);
         }
 
-        $followingIds = DB::table('followers')->where('follower_id', $targetUserId)->pluck('followed_id')->toArray();
-        $followersIds = DB::table('followers')->where('followed_id', $targetUserId)->pluck('follower_id')->toArray();
+        $followingIds = DB::table('followers')->where('follower_id', $targetUserId)->where('status', 'accepted')->pluck('followed_id')->toArray();
+        $followersIds = DB::table('followers')->where('followed_id', $targetUserId)->where('status', 'accepted')->pluck('follower_id')->toArray();
         
         $friendIds = array_intersect($followingIds, $followersIds);
 
@@ -376,8 +481,8 @@ class FollowerController extends Controller
             return response()->json(['is_friend' => false], 200);
         }
 
-        $isFollowing = Follower::where('follower_id', $currentUser->id)->where('followed_id', $userId)->exists();
-        $isFollowed = Follower::where('follower_id', $userId)->where('followed_id', $currentUser->id)->exists();
+        $isFollowing = Follower::where('follower_id', $currentUser->id)->where('followed_id', $userId)->where('status', 'accepted')->exists();
+        $isFollowed = Follower::where('follower_id', $userId)->where('followed_id', $currentUser->id)->where('status', 'accepted')->exists();
 
         return response()->json([
             'is_friend' => $isFollowing && $isFollowed,

@@ -8,16 +8,18 @@ class UserSetting extends Model
 {
     protected $fillable = [
         'user_id',
-        'dark_mode',
-        'post_privacy',
-        'allow_mentions',
         'show_online_status',
+        'private_account',
+        'allow_message_requests',
+        'allow_tagging',
+        'notification_preferences',
     ];
 
     protected $casts = [
-        'dark_mode' => 'boolean',
-        'allow_mentions' => 'boolean',
         'show_online_status' => 'boolean',
+        'private_account' => 'boolean',
+        'allow_message_requests' => 'boolean',
+        'notification_preferences' => 'array',
     ];
 
     public function user()

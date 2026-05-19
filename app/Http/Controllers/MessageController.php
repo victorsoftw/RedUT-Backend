@@ -93,7 +93,7 @@ class MessageController extends Controller
             // Check for pending request
             $pendingReq = \App\Models\MessageRequest::where('sender_id', $user->id)
                 ->where('receiver_id', $otherUser->id)
-                ->where('estado', 'pendiente')
+                ->where('status', 'pending')
                 ->first();
 
             if ($pendingReq) {
@@ -255,7 +255,7 @@ class MessageController extends Controller
 
         $pendingReq = \App\Models\MessageRequest::where('sender_id', $currentUser->id)
             ->where('receiver_id', $otherUser->id)
-            ->where('estado', 'pendiente')
+            ->where('status', 'pending')
             ->first();
 
         if ($pendingReq) {
