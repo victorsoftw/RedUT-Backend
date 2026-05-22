@@ -11,9 +11,11 @@ class News extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'news';
-    protected $fillable = ['created_by', 'universidad_id', 'tipo', 'prioridad', 'titulo', 'contenido', 'imagen_portada', 'publicado', 'fecha_publicacion', 'vistas'];
+    protected $fillable = ['created_by', 'universidad_id', 'tipo', 'titulo', 'contenido', 'imagen_portada', 'publicado', 'fecha_publicacion', 'vistas'];
 
     // Relaciones
     public function user() { return $this->belongsTo(User::class, 'user_id'); }
     public function createdBy() { return $this->belongsTo(User::class, 'created_by'); }
+    public function comments() { return $this->hasMany(NewsComment::class, 'news_id'); }
+    public function reactions() { return $this->hasMany(NewsReaction::class, 'news_id'); }
 }

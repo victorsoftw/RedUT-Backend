@@ -14,37 +14,37 @@ class ReportController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'tipo_reporte' => 'required|in:usuario,post,comentario,mensaje,global_message,marketplace_product',
-            'razon' => 'required|in:contenido_sexual,acoso_bullying,lenguaje_ofensivo,spam,desinformacion,suplantacion,otro',
-            'descripcion' => 'nullable|string|max:500',
-            
+            'tipo_reporte' => 'required|in:usuario,post,comentario,mensaje,producto,chat_global',
+            'razon'        => 'required|in:contenido_sexual,acoso_bullying,lenguaje_ofensivo,spam,desinformacion,suplantacion,otro',
+            'descripcion'  => 'nullable|string|max:500',
+
             // Según tipo
-            'reported_user_id' => 'required_if:tipo_reporte,usuario|exists:users,id',
-            'post_id' => 'required_if:tipo_reporte,post|exists:posts,id',
-            'comment_id' => 'required_if:tipo_reporte,comentario|exists:comments,id',
-            'message_id' => 'required_if:tipo_reporte,mensaje|exists:messages,id',
-            'global_message_id' => 'required_if:tipo_reporte,global_message|exists:global_messages,id',
-            'marketplace_product_id' => 'required_if:tipo_reporte,marketplace_product|exists:marketplace_products,id',
+            'reported_user_id' => 'required_if:tipo_reporte,usuario|nullable|exists:users,id',
+            'post_id'          => 'required_if:tipo_reporte,post|nullable|exists:posts,id',
+            'comment_id'       => 'required_if:tipo_reporte,comentario|nullable|exists:comments,id',
+            'message_id'       => 'required_if:tipo_reporte,mensaje|nullable|exists:messages,id',
+            'product_id'       => 'required_if:tipo_reporte,producto|nullable|exists:marketplace_products,id',
+            'global_message_id'=> 'required_if:tipo_reporte,chat_global|nullable|exists:global_messages,id',
         ]);
 
         $report = Report::create([
-            'reporter_id' => Auth::id(),
-            'tipo_reporte' => $request->tipo_reporte,
-            'razon' => $request->razon,
-            'descripcion' => $request->descripcion,
-            'motivo' => $request->razon, // Guardar razón como motivo también
+            'reporter_id'      => Auth::id(),
+            'tipo_reporte'     => $request->tipo_reporte,
+            'razon'            => $request->razon,
+            'descripcion'      => $request->descripcion,
+            'motivo'           => $request->razon,
             'reported_user_id' => $request->reported_user_id,
-            'post_id' => $request->post_id,
-            'comment_id' => $request->comment_id,
-            'message_id' => $request->message_id,
-            'global_message_id' => $request->global_message_id,
-            'marketplace_product_id' => $request->marketplace_product_id,
-            'estado' => 'pendiente',
+            'post_id'          => $request->post_id,
+            'comment_id'       => $request->comment_id,
+            'message_id'       => $request->message_id,
+            'product_id'       => $request->product_id,
+            'global_message_id'=> $request->global_message_id,
+            'estado'           => 'pendiente',
         ]);
 
         return response()->json([
             'message' => 'Reporte enviado correctamente',
-            'report' => $report
+            'report'  => $report
         ], 201);
     }
 

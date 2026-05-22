@@ -12,12 +12,29 @@ class CoordinatorEventController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Event::with('createdBy:id,nombre,apellidos,foto')->orderBy('fecha_inicio', 'desc');
+        $userId = Auth::id();
+        $query = Event::with(['createdBy:id,nombre,apellidos,foto', 'reactions' => function($q) use ($userId) {
+            $q->where('user_id', $userId);
+        }])
+        ->withCount('comments')
+        ->withCount('reactions')
+        ->orderBy('fecha_inicio', 'desc');
+        
         if ($request->has('categoria')) { $query->where('categoria', $request->categoria); }
         if ($request->has('estado'))    { $query->where('estado', $request->estado); }
         if ($request->has('created_by')) { $query->where('created_by', $request->created_by); }
         if ($request->has('date_from')) { $query->whereDate('fecha_inicio', '>=', $request->date_from); }
-        return response()->json($query->paginate(15));
+        
+        $paginator = $query->paginate(15);
+        $paginator->getCollection()->transform(function ($event) {
+            $event->comments_count = $event->comments_count ?? 0;
+            $event->reactions_total = $event->reactions_count ?? 0;
+            $event->user_reaction = $event->reactions->first()?->emoji ?? null;
+            unset($event->reactions);
+            return $event;
+        });
+        
+        return response()->json($paginator);
     }
 
     public function store(Request $request)
@@ -44,7 +61,7 @@ class CoordinatorEventController extends Controller
                 'lugar'             => $request->lugar,
                 'fecha_inicio'      => $request->fecha_inicio,
                 'fecha_fin'         => $request->fecha_fin,
-                'categoria'         => $request->categoria,
+                'categoria'         => strtolower($request->categoria),
                 'publicado'         => true,
                 'fecha_publicacion'  => now(),
             ]);
@@ -94,5 +111,54 @@ class CoordinatorEventController extends Controller
             'contenido'  => $request->contenido,
         ]);
         return response()->json(['message' => 'Respuesta enviada', 'reply' => $reply], 201);
+    }
+
+    public function react(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        $user = Auth::user();
+        
+        $reaction = $request->input('reaction');
+        if (!$reaction) {
+            \App\Models\EventReaction::where('event_id', $id)->where('user_id', $user->id)->delete();
+            return response()->json(['message' => 'Reacción eliminada']);
+        }
+
+        $eventReaction = \App\Models\EventReaction::updateOrCreate(
+            ['event_id' => $id, 'user_id' => $user->id],
+            ['emoji' => $reaction]
+        );
+        return response()->json(['message' => 'Reacción guardada', 'reaction' => $eventReaction]);
+    }
+
+    public function getComments(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        $comments = \App\Models\EventComment::with('user:id,nombre,apellidos,foto')
+                    ->where('event_id', $id)
+                    ->orderBy('created_at', 'desc')
+                    ->get();
+        return response()->json($comments);
+    }
+
+    public function addComment(Request $request, $id)
+    {
+        $request->validate(['text' => 'required|string|max:1000']);
+        $event = Event::findOrFail($id);
+        $user = Auth::user();
+
+        $comment = \App\Models\EventComment::create([
+            'event_id' => $id,
+            'user_id' => $user->id,
+            'contenido' => $request->text,
+        ]);
+
+        return response()->json(['message' => 'Comentario creado', 'comment' => $comment], 201);
+    }
+
+    public function attend(Request $request, $id)
+    {
+        // Placeholder for attend logic if required in the future
+        return response()->json(['message' => 'Asistencia registrada']);
     }
 }

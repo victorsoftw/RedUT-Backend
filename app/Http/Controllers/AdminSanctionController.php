@@ -31,7 +31,8 @@ class AdminSanctionController extends Controller
         }
 
         if ($activa !== null) {
-            $query->where('activa', filter_var($activa, FILTER_VALIDATE_BOOLEAN));
+            $estado = filter_var($activa, FILTER_VALIDATE_BOOLEAN) ? 'activa' : 'revocada';
+            $query->where('estado', $estado);
         }
 
         if ($userId) {
@@ -69,7 +70,7 @@ class AdminSanctionController extends Controller
                 'tipo' => 'advertencia',
                 'razon' => $request->razon,
                 'fecha_inicio' => now(),
-                'activa' => false // Las advertencias no tienen duración activa
+                'estado' => 'cumplida' // Las advertencias no tienen duración activa
             ]);
 
             // 2. Notificar al usuario mediante el sistema de notificaciones
@@ -117,10 +118,10 @@ class AdminSanctionController extends Controller
         DB::beginTransaction();
         try {
             // Desactivar sanciones anteriores
-            UserSanction::where('user_id', $user->id)->where('activa', true)->update([
-                'activa' => false,
-                'reactivada_por' => $admin->id,
-                'reactivada_at' => now()
+            UserSanction::where('user_id', $user->id)->where('estado', 'activa')->update([
+                'estado' => 'revocada',
+                'revoked_by' => $admin->id,
+                'revoked_at' => now()
             ]);
 
             $fechaFin = $request->tipo === 'suspension_temporal' ? now()->addDays($request->dias) : null;
@@ -133,7 +134,7 @@ class AdminSanctionController extends Controller
                 'razon' => $request->razon,
                 'fecha_inicio' => now(),
                 'fecha_fin' => $fechaFin,
-                'activa' => true
+                'estado' => 'activa'
             ]);
 
             // RF-284, RF-285: Se reflejan en el perfil del usuario a través del estado
@@ -170,10 +171,10 @@ class AdminSanctionController extends Controller
 
         DB::beginTransaction();
         try {
-            UserSanction::where('user_id', $user->id)->where('activa', true)->update([
-                'activa' => false,
-                'reactivada_por' => $admin->id,
-                'reactivada_at' => now()
+            UserSanction::where('user_id', $user->id)->where('estado', 'activa')->update([
+                'estado' => 'revocada',
+                'revoked_by' => $admin->id,
+                'revoked_at' => now()
             ]);
 
             $user->estado = 'activo';

@@ -14,16 +14,16 @@ class UserSanction extends Model
         'razon',
         'fecha_inicio',
         'fecha_fin',
-        'activa',
-        'reactivada_por',
-        'reactivada_at',
+        'estado',
+        'related_report_id',
+        'revoked_by',
+        'revoked_at',
     ];
 
     protected $casts = [
         'fecha_inicio' => 'datetime',
         'fecha_fin' => 'datetime',
-        'activa' => 'boolean',
-        'reactivada_at' => 'datetime',
+        'revoked_at' => 'datetime',
     ];
 
     /**
@@ -43,11 +43,11 @@ class UserSanction extends Model
     }
 
     /**
-     * Admin que reactivó
+     * Admin que revocó la sanción
      */
-    public function reactivatedBy(): BelongsTo
+    public function revokedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reactivada_por');
+        return $this->belongsTo(User::class, 'revoked_by');
     }
 
     /**
@@ -55,7 +55,7 @@ class UserSanction extends Model
      */
     public function scopeActive($query)
     {
-        return $query->where('activa', true);
+        return $query->where('estado', 'activa');
     }
 
     /**

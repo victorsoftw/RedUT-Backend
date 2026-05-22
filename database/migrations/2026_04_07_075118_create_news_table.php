@@ -22,10 +22,9 @@ return new class extends Migration
             
             // Tipo y prioridad (RF-186, RF-200)
             $table->enum('tipo', ['noticia', 'anuncio']);
-            $table->enum('prioridad', ['normal', 'urgente'])->default('normal');
-            
+        
             // Información básica
-            $table->string('titulo', 255); // RF-187
+            $table->string('titulo', 220); // RF-187
             $table->text('contenido'); // RF-188
             
             // Imagen de portada (primera imagen seleccionada) (RF-189)
@@ -48,7 +47,6 @@ return new class extends Migration
             $table->index('created_by');
             $table->index('universidad_id');
             $table->index('tipo');
-            $table->index('prioridad');
             $table->index('publicado');
             $table->index('created_at');
         });

@@ -373,6 +373,7 @@ class AuthController extends Controller
 
         if (!$deviceExists && !$isFirstDevice) {
             // RF-092 y RF-093: Notificar por UI y Correo el inicio desde nuevo dispositivo
+            // App notification
             event(new \App\Events\UserGeneratedNotification(
                 $user->id,
                 'security_alert',
@@ -381,11 +382,26 @@ class AuthController extends Controller
                 $device->id
             ));
             
-            try {
-                Mail::raw("Se detectó un nuevo inicio de sesión a tu cuenta de RedUT desde:\n\nDispositivo: {$device->device_name}\nIP: {$ipAddress}\nFecha: " . now()->format('d/m/Y H:i') . "\n\nSi no fuiste tú, por favor cambia tu contraseña y contacta a soporte.", function ($message) use ($user) {
-                    $message->to($user->email)->subject('⚠️ Alerta de Seguridad - Nuevo inicio de sesión');
-                });
-            } catch (\Exception $e) {}
+            // Email notification (respetando configuración de privacidad)
+            $wantsEmail = true;
+            if ($user->settings) {
+                if (!$user->settings->email_notifications) {
+                    $wantsEmail = false;
+                } else {
+                    $prefs = $user->settings->notification_preferences;
+                    if (is_array($prefs) && isset($prefs['email_new_device']) && !$prefs['email_new_device']) {
+                        $wantsEmail = false;
+                    }
+                }
+            }
+
+            if ($wantsEmail) {
+                try {
+                    Mail::raw("Se detectó un nuevo inicio de sesión a tu cuenta de RedUT desde:\n\nDispositivo: {$device->device_name}\nIP: {$ipAddress}\nFecha: " . now()->format('d/m/Y H:i') . "\n\nSi no fuiste tú, por favor cambia tu contraseña y contacta a soporte.", function ($message) use ($user) {
+                        $message->to($user->email)->subject('⚠️ Alerta de Seguridad - Nuevo inicio de sesión');
+                    });
+                } catch (\Exception $e) {}
+            }
         }
 
         // Construir URL de foto

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\News;
 use App\Models\NewsImage;
+use App\Models\NewsAttachment;
 use App\Models\NewsCommentReply;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -12,18 +13,33 @@ class CoordinatorNewsController extends Controller
 {
     public function index(Request $request)
     {
-        $query = News::with('createdBy:id,nombre,apellidos,foto')->orderBy('created_at', 'desc');
+        $userId = Auth::id();
+        $query = News::with(['createdBy:id,nombre,apellidos,foto', 'reactions' => function($q) use ($userId) {
+            $q->where('user_id', $userId);
+        }])
+        ->withCount('comments')
+        ->withCount('reactions')
+        ->orderBy('created_at', 'desc');
+        
         if ($request->has('tipo'))      { $query->where('tipo', $request->tipo); }
-        if ($request->has('prioridad')) { $query->orderByRaw("FIELD(prioridad, 'urgente', 'normal')"); }
         if ($request->has('date_from')) { $query->whereDate('created_at', '>=', $request->date_from); }
-        return response()->json($query->paginate(15));
+        
+        $paginator = $query->paginate(15);
+        $paginator->getCollection()->transform(function ($news) {
+            $news->comments_count = $news->comments_count ?? 0;
+            $news->reactions_total = $news->reactions_count ?? 0;
+            $news->user_reaction = $news->reactions->first()?->emoji ?? null;
+            unset($news->reactions);
+            return $news;
+        });
+        
+        return response()->json($paginator);
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'tipo'       => 'required|in:noticia,anuncio',
-            'prioridad'  => 'nullable|in:normal,urgente',
             'titulo'     => 'required|string|max:255',
             'contenido'  => 'required|string',
             'imagenes'   => 'nullable|array|max:20',
@@ -37,7 +53,6 @@ class CoordinatorNewsController extends Controller
                 'created_by'        => $user->id,
                 'universidad_id'    => $user->universidad_id ?? 1,
                 'tipo'              => $request->tipo,
-                'prioridad'         => $request->prioridad ?? 'normal',
                 'titulo'            => $request->titulo,
                 'contenido'         => $request->contenido,
                 'publicado'         => true,
@@ -89,5 +104,48 @@ class CoordinatorNewsController extends Controller
             'contenido'  => $request->contenido,
         ]);
         return response()->json(['message' => 'Respuesta enviada', 'reply' => $reply], 201);
+    }
+
+    public function react(Request $request, $id)
+    {
+        $news = News::findOrFail($id);
+        $user = Auth::user();
+        
+        $reaction = $request->input('reaction');
+        if (!$reaction) {
+            \App\Models\NewsReaction::where('news_id', $id)->where('user_id', $user->id)->delete();
+            return response()->json(['message' => 'Reacción eliminada']);
+        }
+
+        $newsReaction = \App\Models\NewsReaction::updateOrCreate(
+            ['news_id' => $id, 'user_id' => $user->id],
+            ['emoji' => $reaction]
+        );
+        return response()->json(['message' => 'Reacción guardada', 'reaction' => $newsReaction]);
+    }
+
+    public function getComments(Request $request, $id)
+    {
+        $news = News::findOrFail($id);
+        $comments = \App\Models\NewsComment::with('user:id,nombre,apellidos,foto')
+                    ->where('news_id', $id)
+                    ->orderBy('created_at', 'desc')
+                    ->get();
+        return response()->json($comments);
+    }
+
+    public function addComment(Request $request, $id)
+    {
+        $request->validate(['text' => 'required|string|max:1000']);
+        $news = News::findOrFail($id);
+        $user = Auth::user();
+
+        $comment = \App\Models\NewsComment::create([
+            'news_id' => $id,
+            'user_id' => $user->id,
+            'contenido' => $request->text,
+        ]);
+
+        return response()->json(['message' => 'Comentario creado', 'comment' => $comment], 201);
     }
 }

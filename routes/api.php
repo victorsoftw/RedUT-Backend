@@ -26,6 +26,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\MarketplaceInteractionController;
 use App\Http\Controllers\GlobalChatController;
+use App\Http\Controllers\FeedbackController;
 use App\Models\User;
 
 
@@ -34,13 +35,11 @@ Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
 
-// Rutas de autenticación con Google (Desactivado temporalmente para forzar registro manual)
+// Rutas de autenticación con Google (Desactivado temporalmente para forzar registro manual de forma mas segura)
 // Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle']);
 // Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback']);
-
-
-// En routes/api.php
 // Route::middleware('auth:sanctum')->get('/google/user', [GoogleAuthController::class, 'getAuthenticatedUser']);
+
 
 // Ruta para verificar el correo electrónico (NUEVO FLUJO SEGURO)
 Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendingRegistration'])->name('verification.verify_pending');
@@ -50,12 +49,10 @@ Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendi
     ->middleware('throttle:6,1') // Limitar a 6 solicitudes por minuto
     ->name('verification.send.estudiante');
 
-
     // Ruta para reenviar el correo con codigo de verificacion cuando se identifica que el admin intenta iniciar sesión
     Route::post('/email/verification-notification-admin', [AuthController::class, 'resendVerificationCodeAdmin'])
     ->middleware('throttle:6,1') // Limitar a 6 solicitudes por minuto
     ->name('verification.send.admin');
-
 
     // olvide mi contraseña
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
@@ -108,7 +105,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reactivar-cuenta', [AuthController::class, 'reactivateAccount']);
     Route::delete('/eliminar-cuenta', [AuthController::class, 'deleteAccount']);
 
-
     // PERFIL
     Route::delete('/perfil/foto', [UserProfileController::class, 'deleteFoto']);
     Route::get('/perfil', [UserProfileController::class, 'show']);
@@ -124,7 +120,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Sugerencias de usuarios
     Route::get('/users/suggestions', [UserController::class, 'suggestions']);
-
 
     // SETTINGS
     Route::get('/settings', [UserSettingController::class, 'show']);
@@ -178,7 +173,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/message-requests/{id}/accept', [MessageController::class, 'acceptRequest']);
     Route::post('/message-requests/{id}/reject', [MessageController::class, 'rejectRequest']);
 
-    
 
     // SISTEMA DE SEGUIR
     Route::post('/users/{userId}/follow', [FollowerController::class, 'follow']); // Seguir usuario
@@ -188,11 +182,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{userId}/follow-status', [FollowerController::class, 'status']); // Estado de seguimiento
     Route::get('/users/suggestions', [FollowerController::class, 'suggestions']); // Sugerencias de amigos
     
+
     // Solicitudes de seguimiento (Cuentas Privadas)
     Route::post('/users/{userId}/accept-follow', [FollowerController::class, 'acceptRequest']);
     Route::post('/users/{userId}/reject-follow', [FollowerController::class, 'rejectRequest']);
     Route::delete('/users/{userId}/remove-follower', [FollowerController::class, 'removeFollower']);
     
+
     // Mis listas (sin parámetro = usuario actual)
     Route::get('/following', [FollowerController::class, 'following']); // Mis seguidos
     Route::get('/followers', [FollowerController::class, 'followers']); // Mis seguidores
@@ -224,10 +220,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/security/devices/all', [UserDeviceController::class, 'logoutAllDevices']); // cerrar todas las sesiones
     Route::delete('/security/devices/{id}', [UserDeviceController::class, 'logoutDevice']); // cerrar sesión en dispositivo
 
-    Route::get('/security/twofactor', [UserTwoFactorController::class, 'show']); // estado 2FA 
-    Route::post('/security/twofactor/enable', [UserTwoFactorController::class, 'enable']); // activar 2FA
-    Route::post('/security/twofactor/disable', [UserTwoFactorController::class, 'disable']); // desactivar 2FA
-    Route::post('/security/twofactor/verify', [UserTwoFactorController::class, 'verify']); // verificar 2FA
+    //Route::get('/security/twofactor', [UserTwoFactorController::class, 'show']); // estado 2FA 
+    //Route::post('/security/twofactor/enable', [UserTwoFactorController::class, 'enable']); // activar 2FA
+    //Route::post('/security/twofactor/disable', [UserTwoFactorController::class, 'disable']); // desactivar 2FA
+    //Route::post('/security/twofactor/verify', [UserTwoFactorController::class, 'verify']); // verificar 2FA
 
 
     // Búsquedas
@@ -273,7 +269,6 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
 
-
     // Chat Global / Universitario (Módulo 12)
     Route::prefix('global-chat')->group(function () {
         Route::get('/global', [GlobalChatController::class, 'fetchGlobal']);
@@ -286,6 +281,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/online-users', [GlobalChatController::class, 'onlineUsers']);
         Route::get('/anonymous-quota', [GlobalChatController::class, 'checkAnonymousQuota']);
     });
+
+    // Buzón de quejas / Feedback
+    Route::post('/feedback', [FeedbackController::class, 'store']);
+
    });
 
 
@@ -425,7 +424,15 @@ Route::middleware(['auth:sanctum', 'role:3'])->prefix('coordinator')->group(func
 // Rutas Públicas (para Estudiantes/Todos)
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('events', [App\Http\Controllers\CoordinatorEventController::class, 'index']);
+    Route::post('events/{id}/react', [App\Http\Controllers\CoordinatorEventController::class, 'react']);
+    Route::get('events/{id}/comments', [App\Http\Controllers\CoordinatorEventController::class, 'getComments']);
+    Route::post('events/{id}/comments', [App\Http\Controllers\CoordinatorEventController::class, 'addComment']);
+    Route::post('events/{id}/attend', [App\Http\Controllers\CoordinatorEventController::class, 'attend']);
+
     Route::get('news', [App\Http\Controllers\CoordinatorNewsController::class, 'index']);
+    Route::post('news/{id}/react', [App\Http\Controllers\CoordinatorNewsController::class, 'react']);
+    Route::get('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'getComments']);
+    Route::post('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'addComment']);
 });
 
 
@@ -527,4 +534,3 @@ Route::middleware(['auth:sanctum', 'role:1'])->prefix('superadmin')->group(funct
         Route::delete('/users/{userId}/sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'revokeUserSession']); // RF-366
     });
 });
-

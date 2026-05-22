@@ -80,8 +80,8 @@ class AdminController extends Controller
                 ->get();
                 
             // Reportes por tipo
-            $reportsByType = Report::select('tipo', DB::raw('count(*) as count'))
-                ->groupBy('tipo')
+            $reportsByType = Report::select('tipo_reporte as tipo', DB::raw('count(*) as count'))
+                ->groupBy('tipo_reporte')
                 ->get();
                 
             // Dispositivos más usados (omitido: columna device_type no existe en esta versión)

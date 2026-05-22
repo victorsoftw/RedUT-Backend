@@ -98,7 +98,7 @@ class UserProfileController extends Controller
     public function update(Request $request)
     {
         $request->validate([
-            'nombre' => 'required|string|max:50',
+            'nombre' => 'sometimes|required|string|max:50',
             'apellidos' => 'nullable|string|max:100',
             'username' => 'sometimes|string|min:3|max:30|regex:/^[a-zA-Z0-9_-]+$/|unique:users,username,' . Auth::id(),
             'telefono' => 'nullable|string|max:15',

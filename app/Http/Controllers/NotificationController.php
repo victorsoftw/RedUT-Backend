@@ -65,6 +65,10 @@ class NotificationController extends Controller
     {
         $count = Notification::where('user_id', Auth::id())
             ->where('leida', false)
+            ->get()
+            ->unique(function ($item) {
+                return $item->tipo . '-' . $item->mensaje . '-' . $item->related_id;
+            })
             ->count();
 
         return response()->json(['unread_count' => $count]);

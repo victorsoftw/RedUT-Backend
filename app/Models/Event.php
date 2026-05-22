@@ -16,4 +16,6 @@ class Event extends Model
     // Relaciones
     public function user() { return $this->belongsTo(User::class, 'user_id'); }
     public function createdBy() { return $this->belongsTo(User::class, 'created_by'); }
+    public function comments() { return $this->hasMany(EventComment::class, 'event_id'); }
+    public function reactions() { return $this->hasMany(EventReaction::class, 'event_id'); }
 }
