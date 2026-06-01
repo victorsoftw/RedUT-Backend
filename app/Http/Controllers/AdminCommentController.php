@@ -19,7 +19,7 @@ class AdminCommentController extends Controller
         $status = $request->get('status'); // eliminados, activos, todos
 
         $query = Comment::with([
-            'user:id,nombre,apellidos,username,email,foto',
+            'user:id,nombre,apellidos,username,email,foto,matricula',
             'post:id,texto'
         ])->withCount(['likes', 'replies']);
 

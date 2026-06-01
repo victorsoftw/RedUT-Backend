@@ -71,8 +71,9 @@ class AdminController extends Controller
                 ->limit(10)
                 ->get();
                 
-            // Carreras con más usuarios
+            // Carreras con más usuarios (solo estudiantes)
             $topCareers = User::join('carreras', 'users.carrera_id', '=', 'carreras.id')
+                ->where('users.rol_id', 4)
                 ->select('carreras.nombre as carrera', DB::raw('count(*) as count'))
                 ->groupBy('carreras.nombre')
                 ->orderBy('count', 'desc')
@@ -144,6 +145,7 @@ class AdminController extends Controller
             $totalReports = Report::count();
             
             $usersByCareer = User::join('carreras', 'users.carrera_id', '=', 'carreras.id')
+                ->where('users.rol_id', 4)
                 ->select('carreras.nombre as carrera', DB::raw('count(*) as count'))
                 ->groupBy('carreras.nombre')
                 ->orderBy('count', 'desc')

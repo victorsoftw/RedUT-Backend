@@ -19,7 +19,7 @@ class AdminGlobalChatController extends Controller
         $status = $request->get('status'); // eliminados, activos, todos
 
         $query = GlobalMessage::with([
-            'user:id,nombre,apellidos,username,email,foto',
+            'user:id,nombre,apellidos,username,email,foto,matricula',
             'media'
         ]);
 
@@ -61,6 +61,7 @@ class AdminGlobalChatController extends Controller
         $message = GlobalMessage::withTrashed()->with([
             'user', 
             'user.profile',
+            'user.carrera',
             'media',
             'replyTo'
         ])->find($id);

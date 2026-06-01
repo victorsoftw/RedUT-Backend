@@ -25,8 +25,7 @@ class SearchController extends Controller
         }
 
         $users = User::where('rol_id', 4)
-            ->where('estado', 'activo')
-            ->where('id', '!=', Auth::id());
+            ->where('estado', 'activo');
 
         // RF-094: Buscar por username
         if ($searchBy === 'username') {
@@ -40,8 +39,11 @@ class SearchController extends Controller
         // RF-095: Buscar por matrícula (con privacidad)
         if ($searchBy === 'matricula') {
             $users->where('matricula', 'LIKE', "%{$query}%")
-                ->whereHas('profile', function($q) {
-                    $q->where('show_matricula', true); // Solo si matrícula visible
+                ->where(function($q) {
+                    $q->whereDoesntHave('profile')
+                      ->orWhereHas('profile', function($q2) {
+                          $q2->where('show_matricula', true);
+                      });
                 });
         }
 
@@ -82,7 +84,7 @@ class SearchController extends Controller
         }
 
         $posts = Post::where('texto', 'LIKE', "%{$query}%")
-            ->with(['user:id,nombre,username,foto', 'images', 'reactions', 'comments'])
+            ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'images', 'reactions', 'comments'])
             ->orderBy('created_at', 'desc')
             ->limit(20)
             ->get();
@@ -163,9 +165,18 @@ class SearchController extends Controller
             return response()->json(['products' => []], 200);
         }
 
-        $products = MarketplaceProduct::where(function($q) use ($query) {
-            $q->where('titulo', 'LIKE', "%{$query}%")
-            ->orWhere('descripcion', 'LIKE', "%{$query}%");
+        $words = explode(' ', $query);
+
+        $products = MarketplaceProduct::where(function($q) use ($words) {
+            foreach ($words as $word) {
+                $word = trim($word);
+                if ($word != '') {
+                    $q->where(function($subq) use ($word) {
+                        $subq->where('titulo', 'LIKE', "%{$word}%")
+                             ->orWhere('descripcion', 'LIKE', "%{$word}%");
+                    });
+                }
+            }
         })
         ->available()
         ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'category', 'images'])

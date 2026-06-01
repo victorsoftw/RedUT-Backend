@@ -17,15 +17,15 @@ class DireccionesAcademicasSeeder extends Seeder
             $ut = Universidad::where('codigo', 'UTC')->firstOrFail();
 
         $direcciones = [
-            ['nombre' => 'DIRECCION EN CIENCIAS AGROPECUARIAS', 'codigo' => 'DICA'],
-            ['nombre' => 'DIRECCION DE NEGOCIOS', 'codigo' => 'DINE'],
-            ['nombre' => 'DIRECCION DE TECNOLOGIAS DE LA INFORMACION', 'codigo' => 'DITI'],
+            ['nombre' => 'Dirección en Ciencias Agropecuarias', 'codigo' => 'DICA'],
+            ['nombre' => 'Dirección de Negocios', 'codigo' => 'DINE'],
+            ['nombre' => 'Dirección de Tecnologías de la Información', 'codigo' => 'DITI'],
         ];
 
         foreach ($direcciones as $dir) {
-            DireccionAcademica::firstOrCreate(
-                ['universidad_id' => $ut->id, 'nombre' => $dir['nombre']],
-                ['codigo' => $dir['codigo']]
+            DireccionAcademica::updateOrCreate(
+                ['universidad_id' => $ut->id, 'codigo' => $dir['codigo']],
+                ['nombre' => $dir['nombre']]
             );
         }
     }

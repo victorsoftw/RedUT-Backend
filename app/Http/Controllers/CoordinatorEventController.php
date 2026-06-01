@@ -4,18 +4,26 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Event;
 use App\Models\EventImage;
+use App\Models\EventAttachment;
 use App\Models\EventCommentReply;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class CoordinatorEventController extends Controller
 {
     public function index(Request $request)
     {
         $userId = Auth::id();
-        $query = Event::with(['createdBy:id,nombre,apellidos,foto', 'reactions' => function($q) use ($userId) {
-            $q->where('user_id', $userId);
-        }])
+        $query = Event::with([
+            'createdBy:id,nombre,apellidos,foto',
+            'images',
+            'attachments',
+            'reactions' => function($q) use ($userId) {
+                $q->where('user_id', $userId);
+            }
+        ])
         ->withCount('comments')
         ->withCount('reactions')
         ->orderBy('fecha_inicio', 'desc');
@@ -48,6 +56,7 @@ class CoordinatorEventController extends Controller
             'categoria'    => 'required|in:academico,cultural,deportivo,social',
             'imagenes'     => 'nullable|array|max:20',
             'imagenes.*'   => 'image|max:5120',
+            'adjunto'      => 'nullable|file|mimes:pdf|max:20480',
         ]);
 
         $user = Auth::user();
@@ -60,7 +69,7 @@ class CoordinatorEventController extends Controller
                 'descripcion'       => $request->descripcion,
                 'lugar'             => $request->lugar,
                 'fecha_inicio'      => $request->fecha_inicio,
-                'fecha_fin'         => $request->fecha_fin,
+                'fecha_fin'         => $request->fecha_fin ?? $request->fecha_inicio,
                 'categoria'         => strtolower($request->categoria),
                 'publicado'         => true,
                 'fecha_publicacion'  => now(),
@@ -74,10 +83,24 @@ class CoordinatorEventController extends Controller
                 }
             }
 
+            if ($request->hasFile('adjunto')) {
+                $pdf = $request->file('adjunto');
+                $path = $pdf->store('events/attachments', 'public');
+                EventAttachment::create([
+                    'event_id'       => $event->id,
+                    'archivo_url'    => $path,
+                    'nombre_archivo' => $pdf->getClientOriginalName(),
+                    'tipo_archivo'   => 'pdf',
+                    'tamano_mb'      => round($pdf->getSize() / 1048576, 2),
+                ]);
+            }
+
             DB::commit();
+            $event->load(['images', 'attachments']);
             return response()->json(['message' => 'Evento creado', 'event' => $event], 201);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Error creating event: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
@@ -88,7 +111,7 @@ class CoordinatorEventController extends Controller
         if ($event->created_by !== Auth::id()) {
             return response()->json(['error' => 'No autorizado'], 403);
         }
-        $event->update($request->except(['imagenes', 'created_by', 'universidad_id']));
+        $event->update($request->except(['imagenes', 'adjunto', 'created_by', 'universidad_id']));
         return response()->json(['message' => 'Evento actualizado', 'event' => $event]);
     }
 
@@ -158,7 +181,21 @@ class CoordinatorEventController extends Controller
 
     public function attend(Request $request, $id)
     {
-        // Placeholder for attend logic if required in the future
         return response()->json(['message' => 'Asistencia registrada']);
+    }
+
+    public function incrementView(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        
+        $userId = Auth::id();
+        $cacheKey = "view_event_{$id}_user_{$userId}";
+
+        if (!\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+            $event->increment('vistas');
+            \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addHours(2));
+        }
+
+        return response()->json(['message' => 'Vista registrada']);
     }
 }

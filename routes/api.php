@@ -424,12 +424,14 @@ Route::middleware(['auth:sanctum', 'role:3'])->prefix('coordinator')->group(func
 // Rutas Públicas (para Estudiantes/Todos)
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('events', [App\Http\Controllers\CoordinatorEventController::class, 'index']);
+    Route::post('events/{id}/increment-view', [App\Http\Controllers\CoordinatorEventController::class, 'incrementView']);
     Route::post('events/{id}/react', [App\Http\Controllers\CoordinatorEventController::class, 'react']);
     Route::get('events/{id}/comments', [App\Http\Controllers\CoordinatorEventController::class, 'getComments']);
     Route::post('events/{id}/comments', [App\Http\Controllers\CoordinatorEventController::class, 'addComment']);
     Route::post('events/{id}/attend', [App\Http\Controllers\CoordinatorEventController::class, 'attend']);
 
     Route::get('news', [App\Http\Controllers\CoordinatorNewsController::class, 'index']);
+    Route::post('news/{id}/increment-view', [App\Http\Controllers\CoordinatorNewsController::class, 'incrementView']);
     Route::post('news/{id}/react', [App\Http\Controllers\CoordinatorNewsController::class, 'react']);
     Route::get('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'getComments']);
     Route::post('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'addComment']);
@@ -532,5 +534,13 @@ Route::middleware(['auth:sanctum', 'role:1'])->prefix('superadmin')->group(funct
         Route::get('/my-sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'mySessions']);           // Listar mis sesiones
         Route::delete('/my-sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'revokeMyOtherSessions']); // RF-365
         Route::delete('/users/{userId}/sessions', [\App\Http\Controllers\SuperAdminProfileController::class, 'revokeUserSession']); // RF-366
+    });
+
+    // ----------------------------------------------------------
+    // Módulo 8: Buzón de Quejas y Sugerencias
+    // ----------------------------------------------------------
+    Route::prefix('feedback')->group(function () {
+        Route::get('/', [\App\Http\Controllers\FeedbackController::class, 'index']);
+        Route::delete('/{id}', [\App\Http\Controllers\FeedbackController::class, 'destroy']);
     });
 });

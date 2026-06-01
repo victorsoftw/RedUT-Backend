@@ -18,4 +18,6 @@ class Event extends Model
     public function createdBy() { return $this->belongsTo(User::class, 'created_by'); }
     public function comments() { return $this->hasMany(EventComment::class, 'event_id'); }
     public function reactions() { return $this->hasMany(EventReaction::class, 'event_id'); }
+    public function images() { return $this->hasMany(EventImage::class, 'event_id')->orderBy('orden'); }
+    public function attachments() { return $this->hasMany(EventAttachment::class, 'event_id'); }
 }

@@ -18,4 +18,6 @@ class News extends Model
     public function createdBy() { return $this->belongsTo(User::class, 'created_by'); }
     public function comments() { return $this->hasMany(NewsComment::class, 'news_id'); }
     public function reactions() { return $this->hasMany(NewsReaction::class, 'news_id'); }
+    public function images() { return $this->hasMany(NewsImage::class, 'news_id')->orderBy('orden'); }
+    public function attachments() { return $this->hasMany(NewsAttachment::class, 'news_id'); }
 }

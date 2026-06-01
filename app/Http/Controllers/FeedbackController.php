@@ -41,4 +41,15 @@ class FeedbackController extends Controller
 
         return response()->json($feedbacks);
     }
+
+    /**
+     * Eliminar un feedback (solo superadmin/admin)
+     */
+    public function destroy($id)
+    {
+        $feedback = Feedback::findOrFail($id);
+        $feedback->delete();
+
+        return response()->json(['message' => 'Feedback eliminado correctamente']);
+    }
 }

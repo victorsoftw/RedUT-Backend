@@ -210,7 +210,7 @@ class UserRegistrationService
             '_universidad_nombre'      => $universidad->nombre,
             '_universidad_nombre_corto' => $universidad->nombre_corto ?? $universidad->nombre,
             '_carrera_nombre'          => $carreraFinal?->nombre ?? $carreraBase->nombre,
-            '_direccion_nombre'        => $carreraBase->direccionAcademica?->nombre ?? 'Sin dirección',
+            '_direccion_nombre'        => $carreraBase->direccionAcademica?->codigo ?? 'Sin dirección',
             '_nivel'                   => $nivel,
             '_tipo_plan'               => $tipoPlan,
             '_cuatrimestre_actual'     => $cuatrimestreActual,

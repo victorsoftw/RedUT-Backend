@@ -17,17 +17,17 @@ class GlobalChatController extends Controller
         return $messages->map(function($msg) use ($baseUrl, $userId) {
             return [
                 'id' => $msg->id,
-                'sender_id' => $msg->user_id,
+                'sender_id' => $msg->is_anonymous ? null : $msg->user_id,
                 'text' => $msg->contenido,
                 'contenido' => $msg->contenido,
                 'is_anonymous' => $msg->is_anonymous,
                 'sender' => [
-                    'id' => $msg->user?->id,
+                    'id' => $msg->is_anonymous ? null : $msg->user?->id,
                     'nombre' => $msg->getUserDisplayName(),
                     'username' => $msg->getUserDisplayUsername(),
-                    'foto' => $msg->user?->foto ? $baseUrl . '/storage/' . $msg->user->foto : null,
-                    'is_deleted' => $msg->isUserDeleted(),
-                    'is_egresado' => $msg->is_egresado,
+                    'foto' => $msg->is_anonymous ? null : ($msg->user?->foto ? $baseUrl . '/storage/' . $msg->user->foto : null),
+                    'is_deleted' => $msg->is_anonymous ? false : $msg->isUserDeleted(),
+                    'is_egresado' => $msg->is_anonymous ? false : $msg->is_egresado,
                 ],
                 'reply_to' => $msg->replyTo ? [
                     'id' => $msg->replyTo->id,
@@ -216,7 +216,7 @@ class GlobalChatController extends Controller
         }
 
         $message = GlobalMessage::create([
-            'user_id' => null, 
+            'user_id' => $userId, 
             'chat_type' => $request->chat_type,
             'universidad_id' => $request->universidad_id,
             'contenido' => $contenido,

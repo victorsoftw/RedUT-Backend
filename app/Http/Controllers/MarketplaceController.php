@@ -31,9 +31,18 @@ class MarketplaceController extends Controller
         // Búsqueda simple adicional en listado
         if ($request->has('search') && $request->search != '') {
             $searchTerm = $request->search;
-            $query->where(function($q) use ($searchTerm) {
-                $q->where('titulo', 'LIKE', "%{$searchTerm}%")
-                  ->orWhere('descripcion', 'LIKE', "%{$searchTerm}%");
+            $words = explode(' ', $searchTerm);
+            
+            $query->where(function($q) use ($words) {
+                foreach ($words as $word) {
+                    $word = trim($word);
+                    if ($word != '') {
+                        $q->where(function($subq) use ($word) {
+                            $subq->where('titulo', 'LIKE', "%{$word}%")
+                                 ->orWhere('descripcion', 'LIKE', "%{$word}%");
+                        });
+                    }
+                }
             });
         }
 

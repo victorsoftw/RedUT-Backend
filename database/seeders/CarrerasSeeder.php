@@ -19,15 +19,15 @@ class CarrerasSeeder extends Seeder
         // Dirección: Ciencias Agropecuarias
         $agro = DireccionAcademica::where('codigo', 'DICA')->first();
         $carrerasAgro = [
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN AGROBIOTECNOLOGIA', 'codigo' => 'agro', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'INGENIERIA EN AGROBIOTECNOLOGIA', 'codigo' => 'ing_agrobio', 'nivel_estudio_id' => $ing->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN PROCESOS ALIMENTARIOS', 'codigo' => 'procesos', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'INGENIERIA EN PROCESOS ALIMENTARIOS', 'codigo' => 'ing_procesos', 'nivel_estudio_id' => $ing->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ACUICULTURA', 'codigo' => 'acuicultura', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'INGENIERIA EN ACUICULTURA', 'codigo' => 'ing_acuicultura', 'nivel_estudio_id' => $ing->id],
+            ['nombre' => 'Técnico Superior Universitario en Agrobiotecnología', 'codigo' => 'agro', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Ingeniería en Agrobiotecnología', 'codigo' => 'ing_agrobio', 'nivel_estudio_id' => $ing->id],
+            ['nombre' => 'Técnico Superior Universitario en Procesos Alimentarios', 'codigo' => 'procesos', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Ingeniería en Procesos Alimentarios', 'codigo' => 'ing_procesos', 'nivel_estudio_id' => $ing->id],
+            ['nombre' => 'Técnico Superior Universitario en Acuicultura', 'codigo' => 'acuicultura', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Ingeniería en Acuicultura', 'codigo' => 'ing_acuicultura', 'nivel_estudio_id' => $ing->id],
         ];
             foreach ($carrerasAgro as $c) {
-            Carrera::firstOrCreate(
+            Carrera::updateOrCreate(
                 ['direccion_academica_id' => $agro->id, 'codigo' => $c['codigo']],
                 [
                     'nombre' => $c['nombre'],
@@ -37,19 +37,19 @@ class CarrerasSeeder extends Seeder
         // Dirección: Negocios
         $neg = DireccionAcademica::where('codigo', 'DINE')->first();
         $carrerasNeg = [
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN TURISMO', 'codigo' => 'turismo', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'LICENCIATURA EN DESARROLLO TURISTICO SUSTENTABLE', 'codigo' => 'lic_desarrollo_turistico', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN ADMINISTRACION', 'codigo' => 'admin', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'LICENCIATURA EN GESTION DEL CAPITAL HUMANO', 'codigo' => 'lic_rrhh', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN MERCADOTECNIA', 'codigo' => 'mercadotecnia', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'LICENCIATURA EN INNOVACION DE NEGOCIOS Y MERCADOTECNIA', 'codigo' => 'lic_innovacion_mercado', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN GASTRONOMIA', 'codigo' => 'gastronomia', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'LICENCIATURA EN GASTRONOMIA', 'codigo' => 'lic_gastronomia', 'nivel_estudio_id' => $lic->id],
-            ['nombre' => 'TECNICO SUPERIOR UNIVERSITARIO EN CONTADURIA', 'codigo' => 'contaduria', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'LICENCIATURA EN CONTADURIA', 'codigo' => 'lic_contaduria', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'Técnico Superior Universitario en Turismo', 'codigo' => 'turismo', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Licenciatura en Desarrollo Turístico Sustentable', 'codigo' => 'lic_desarrollo_turistico', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'Técnico Superior Universitario en Administración', 'codigo' => 'admin', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Licenciatura en Gestión del Capital Humano', 'codigo' => 'lic_rrhh', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'Técnico Superior Universitario en Mercadotecnia', 'codigo' => 'mercadotecnia', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Licenciatura en Innovación de Negocios y Mercadotecnia', 'codigo' => 'lic_innovacion_mercado', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'Técnico Superior Universitario en Gastronomía', 'codigo' => 'gastronomia', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Licenciatura en Gastronomía', 'codigo' => 'lic_gastronomia', 'nivel_estudio_id' => $lic->id],
+            ['nombre' => 'Técnico Superior Universitario en Contaduría', 'codigo' => 'contaduria', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Licenciatura en Contaduría', 'codigo' => 'lic_contaduria', 'nivel_estudio_id' => $lic->id],
         ];
             foreach ($carrerasNeg as $c) {
-            Carrera::firstOrCreate(
+            Carrera::updateOrCreate(
                 ['direccion_academica_id' => $neg->id, 'codigo' => $c['codigo']],
                 [
                     'nombre' => $c['nombre'],
@@ -59,11 +59,11 @@ class CarrerasSeeder extends Seeder
         // Dirección: Tecnologías de la Información
         $ti = DireccionAcademica::where('codigo', 'DITI')->first();
         $carrerasTi = [
-            ['nombre' => 'TSU EN TECNOLOGIAS DE LA INFORMACION AREA DESARROLLO DE SOFTWARE MULTIPLATAFORMA', 'codigo' => 'tidsm', 'nivel_estudio_id' => $tsu->id],
-            ['nombre' => 'INGENIERIA EN DESARROLLO Y GESTION DE SOFTWARE', 'codigo' => 'idgs', 'nivel_estudio_id' => $ing->id],
+            ['nombre' => 'TSU en Tecnologías de la Información área Desarrollo de Software Multiplataforma', 'codigo' => 'tidsm', 'nivel_estudio_id' => $tsu->id],
+            ['nombre' => 'Ingeniería en Desarrollo y Gestión de Software', 'codigo' => 'idgs', 'nivel_estudio_id' => $ing->id],
         ];
             foreach ($carrerasTi as $c) {
-            Carrera::firstOrCreate(
+            Carrera::updateOrCreate(
                 ['direccion_academica_id' => $ti->id, 'codigo' => $c['codigo']],
                 [
                     'nombre' => $c['nombre'],

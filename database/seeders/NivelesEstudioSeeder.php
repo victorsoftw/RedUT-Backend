@@ -14,8 +14,6 @@ class NivelesEstudioSeeder extends Seeder
             ['nombre' => 'tsu',          'descripcion' => 'Técnico Superior Universitario', 'estado' => 'disponible'],
             ['nombre' => 'ingenieria',   'descripcion' => 'Ingeniería',                     'estado' => 'disponible'],
             ['nombre' => 'licenciatura', 'descripcion' => 'Licenciatura',                   'estado' => 'disponible'],
-            ['nombre' => 'maestria',     'descripcion' => 'Maestría',                       'estado' => 'no_disponible'],
-            ['nombre' => 'doctorado',    'descripcion' => 'Doctorado',                      'estado' => 'no_disponible'],
         ];
 
         foreach ($niveles as $nivel) {

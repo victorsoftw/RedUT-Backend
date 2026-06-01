@@ -8,15 +8,21 @@ use App\Models\NewsAttachment;
 use App\Models\NewsCommentReply;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CoordinatorNewsController extends Controller
 {
     public function index(Request $request)
     {
         $userId = Auth::id();
-        $query = News::with(['createdBy:id,nombre,apellidos,foto', 'reactions' => function($q) use ($userId) {
-            $q->where('user_id', $userId);
-        }])
+        $query = News::with([
+            'createdBy:id,nombre,apellidos,foto',
+            'images',
+            'attachments',
+            'reactions' => function($q) use ($userId) {
+                $q->where('user_id', $userId);
+            }
+        ])
         ->withCount('comments')
         ->withCount('reactions')
         ->orderBy('created_at', 'desc');
@@ -44,6 +50,7 @@ class CoordinatorNewsController extends Controller
             'contenido'  => 'required|string',
             'imagenes'   => 'nullable|array|max:20',
             'imagenes.*' => 'image|max:5120',
+            'adjunto'    => 'nullable|file|mimes:pdf|max:20480',
         ]);
 
         $user = Auth::user();
@@ -67,10 +74,24 @@ class CoordinatorNewsController extends Controller
                 }
             }
 
+            if ($request->hasFile('adjunto')) {
+                $pdf = $request->file('adjunto');
+                $path = $pdf->store('news/attachments', 'public');
+                NewsAttachment::create([
+                    'news_id'        => $news->id,
+                    'archivo_url'    => $path,
+                    'nombre_archivo' => $pdf->getClientOriginalName(),
+                    'tipo_archivo'   => 'pdf',
+                    'tamano_mb'      => round($pdf->getSize() / 1048576, 2),
+                ]);
+            }
+
             DB::commit();
+            $news->load(['images', 'attachments']);
             return response()->json(['message' => 'Noticia creada', 'news' => $news], 201);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Error creating news: ' . $e->getMessage());
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
@@ -81,7 +102,7 @@ class CoordinatorNewsController extends Controller
         if ($news->created_by !== Auth::id()) {
             return response()->json(['error' => 'No autorizado'], 403);
         }
-        $news->update($request->except(['imagenes', 'created_by', 'universidad_id']));
+        $news->update($request->except(['imagenes', 'adjunto', 'created_by', 'universidad_id']));
         return response()->json(['message' => 'Noticia actualizada', 'news' => $news]);
     }
 
@@ -147,5 +168,20 @@ class CoordinatorNewsController extends Controller
         ]);
 
         return response()->json(['message' => 'Comentario creado', 'comment' => $comment], 201);
+    }
+
+    public function incrementView(Request $request, $id)
+    {
+        $news = News::findOrFail($id);
+        
+        $userId = Auth::id();
+        $cacheKey = "view_news_{$id}_user_{$userId}";
+
+        if (!\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+            $news->increment('vistas');
+            \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addHours(2));
+        }
+
+        return response()->json(['message' => 'Vista registrada']);
     }
 }
