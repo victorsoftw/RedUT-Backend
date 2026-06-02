@@ -5,7 +5,9 @@ nixPkgs = ['php82', 'php82Packages.composer']
 cmds = ['composer install --optimize-autoloader --no-dev']
 
 [phases.build]
-cmds = ['php artisan config:cache', 'php artisan route:cache', 'php artisan view:cache']
+# Dejamos la fase de build limpia para evitar que falle por variables faltantes
+cmds = []
 
 [start]
-cmd = 'php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=$PORT'
+# Movimos el caché aquí, justo antes de migrar y encender el servidor
+cmd = 'php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=$PORT'
