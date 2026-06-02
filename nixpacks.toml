@@ -1,13 +1,13 @@
+providers = ["php"]
+
 [phases.setup]
-nixPkgs = ['php82', 'php82Packages.composer']
+nixPkgs = ["php82", "php82Packages.composer"]
 
 [phases.install]
-cmds = ['composer install --optimize-autoloader --no-dev']
+cmds = ["composer install --optimize-autoloader --no-dev"]
 
 [phases.build]
-# Dejamos la fase de build limpia para evitar que falle por variables faltantes
 cmds = []
 
 [start]
-# Movimos el caché aquí, justo antes de migrar y encender el servidor
-cmd = 'php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=$PORT'
+cmd = "php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=$PORT"
