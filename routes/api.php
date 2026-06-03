@@ -30,27 +30,6 @@ use App\Http\Controllers\FeedbackController;
 use App\Models\User;
 
 
-// ===== DIAGNÓSTICO TEMPORAL — BORRAR DESPUÉS =====
-Route::get('/debug/seed-check', function () {
-    return response()->json([
-        'roles'                    => \App\Models\Rol::count(),
-        'universidades'            => \App\Models\Universidad::count(),
-        'direcciones_academicas'   => \DB::table('direcciones_academicas')->count(),
-        'niveles_estudio'          => \DB::table('niveles_estudio')->count(),
-        'carreras'                 => \DB::table('carreras')->count(),
-        'carrera_prefijos'         => \DB::table('carrera_prefijos_matricula')->count(),
-        'users_admin'              => \App\Models\User::whereIn('rol_id', [1,2])->count(),
-        'actividades_extracurriculares' => \DB::table('actividades_extracurriculares')->count(),
-        'hobbies'                  => \DB::table('hobbies')->count(),
-        'marketplace_categories'   => \DB::table('marketplace_categories')->count(),
-        'cache_driver'             => config('cache.default'),
-        'mail_mailer'              => config('mail.default'),
-        'app_env'                  => config('app.env'),
-        'app_url'                  => config('app.url'),
-        'frontend_url'             => config('app.frontend_url'),
-    ]);
-});
-
 // Rutas de autenticación
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
