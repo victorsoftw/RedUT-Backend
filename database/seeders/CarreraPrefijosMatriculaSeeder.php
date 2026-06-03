@@ -28,7 +28,7 @@ class CarreraPrefijosMatriculaSeeder extends Seeder
             $carrera = DB::table('carreras')->where('codigo', $codigoCarrera)->first();
             
             if ($carrera) {
-                DB::table('carrera_prefijos_matricula_tables')->updateOrInsert(
+                DB::table('carrera_prefijos_matricula')->updateOrInsert(
                     [
                         'universidad_id' => $ut->id,
                         'prefijo' => $prefijo,
