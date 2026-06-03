@@ -2,9 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use App\Models\NivelEstudio;
+use Illuminate\Support\Facades\DB;
 
 class NivelesEstudioSeeder extends Seeder
 {
@@ -17,7 +16,7 @@ class NivelesEstudioSeeder extends Seeder
         ];
 
         foreach ($niveles as $nivel) {
-            NivelEstudio::firstOrCreate(['nombre' => $nivel['nombre']], $nivel);
+            DB::table('niveles_estudio')->updateOrInsert(['nombre' => $nivel['nombre']], $nivel);
         }
     }
 }

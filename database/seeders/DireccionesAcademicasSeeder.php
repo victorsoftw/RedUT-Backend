@@ -2,19 +2,15 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use App\Models\DireccionAcademica;
-use App\Models\Universidad;
+use Illuminate\Support\Facades\DB;
 
 class DireccionesAcademicasSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-            $ut = Universidad::where('codigo', 'UTC')->firstOrFail();
+        $ut = DB::table('universidades')->where('codigo', 'UTC')->first();
+        if (!$ut) return;
 
         $direcciones = [
             ['nombre' => 'Dirección en Ciencias Agropecuarias', 'codigo' => 'DICA'],
@@ -23,7 +19,7 @@ class DireccionesAcademicasSeeder extends Seeder
         ];
 
         foreach ($direcciones as $dir) {
-            DireccionAcademica::updateOrCreate(
+            DB::table('direcciones_academicas')->updateOrInsert(
                 ['universidad_id' => $ut->id, 'codigo' => $dir['codigo']],
                 ['nombre' => $dir['nombre']]
             );

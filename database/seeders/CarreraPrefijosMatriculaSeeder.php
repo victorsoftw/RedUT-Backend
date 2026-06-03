@@ -3,23 +3,15 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use App\Models\Universidad;
-use App\Models\Carrera;
-use App\Models\CarreraPrefijoMatricula;
+use Illuminate\Support\Facades\DB;
 
 class CarreraPrefijosMatriculaSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        $ut = Universidad::where('codigo', 'UTC')->firstOrFail();
+        $ut = DB::table('universidades')->where('codigo', 'UTC')->first();
+        if (!$ut) return;
 
-        /**
-         * Mapeo de prefijos a códigos EXACTOS de carreras TSU
-         * Siempre se asigna la carrera TSU base, el sistema calculará si debe ir a ingeniería
-         */
         $prefijos = [
             'al01' => 'admin',              // Administración
             'al02' => 'agro',               // Agrobiotecnología
@@ -33,20 +25,18 @@ class CarreraPrefijosMatriculaSeeder extends Seeder
         ];
 
         foreach ($prefijos as $prefijo => $codigoCarrera) {
-            // Buscar la carrera TSU con el código exacto
-            $carrera = Carrera::where('codigo', $codigoCarrera)->first();
+            $carrera = DB::table('carreras')->where('codigo', $codigoCarrera)->first();
             
             if ($carrera) {
-                CarreraPrefijoMatricula::firstOrCreate([
-                    'universidad_id' => $ut->id,
-                    'prefijo' => $prefijo,
-                ], [
-                    'carrera_id' => $carrera->id,
-                ]);
-                
-                echo "Prefijo {$prefijo} → {$carrera->nombre}\n";
-            } else {
-                echo " ERROR: No se encontró carrera con código '{$codigoCarrera}' para prefijo {$prefijo}\n";
+                DB::table('carrera_prefijos_matricula_tables')->updateOrInsert(
+                    [
+                        'universidad_id' => $ut->id,
+                        'prefijo' => $prefijo,
+                    ],
+                    [
+                        'carrera_id' => $carrera->id,
+                    ]
+                );
             }
         }
     }

@@ -2,10 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\CarreraPrefijoMatricula;
-use App\Models\NivelEstudio;
-use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
