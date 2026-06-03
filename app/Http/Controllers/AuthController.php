@@ -101,6 +101,7 @@ class AuthController extends Controller
             ]);
             return response()->json([
                 'message' => 'Error al enviar el correo de verificación. Intenta de nuevo más tarde.',
+                'debug_mail_error' => $e->getMessage(), // TEMPORAL - borrar después
             ], 500);
         }
 
