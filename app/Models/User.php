@@ -119,7 +119,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function universidad()
     {
-        return $this->belongsTo(universidad::class, 'universidad_id');
+        return $this->belongsTo(Universidad::class, 'universidad_id');
     }
 
     /**
