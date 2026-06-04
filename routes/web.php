@@ -15,7 +15,13 @@ Route::get('/storage/{path}', function ($path) {
     $fullPath = storage_path('app/public/' . $path);
     
     if (!file_exists($fullPath)) {
-        abort(404);
+        return response()->json([
+            'error' => 'File not found',
+            'requested_path' => $path,
+            'full_path' => $fullPath,
+            'directory_contents' => is_dir(dirname($fullPath)) ? scandir(dirname($fullPath)) : 'Directory does not exist',
+            'volume_contents' => is_dir(storage_path('app/public')) ? scandir(storage_path('app/public')) : 'Volume does not exist'
+        ], 404);
     }
     
     $mimeType = \Illuminate\Support\Facades\File::mimeType($fullPath);
