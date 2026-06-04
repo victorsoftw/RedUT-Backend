@@ -81,7 +81,7 @@ Route::middleware('auth:sanctum')->group(function () {
             'username' => $user->username,
             'email' => $user->email,
             'matricula' => $user->matricula,
-            'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+            'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
             'genero' => $user->profile->genero ?? null,
             'rol_id' => $user->rol_id, //  AGREGADO
             'estado' => $user->estado,

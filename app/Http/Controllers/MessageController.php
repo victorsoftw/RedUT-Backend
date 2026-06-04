@@ -238,6 +238,36 @@ class MessageController extends Controller
         $conversation = Conversation::getOrCreate($currentUser->id, $otherUser->id);
         $baseUrl = config('app.url');
 
+        $isFollowingMutual = \App\Models\Follower::where('follower_id', $currentUser->id)
+            ->where('followed_id', $otherUser->id)
+            ->exists() &&
+            \App\Models\Follower::where('follower_id', $otherUser->id)
+            ->where('followed_id', $currentUser->id)
+            ->exists();
+
+        $isMyPendingRequest = !$isFollowingMutual;
+        $sentMessagesCount = 0;
+
+        if ($isMyPendingRequest) {
+            $pendingReq = \App\Models\MessageRequest::where('sender_id', $currentUser->id)
+                ->where('receiver_id', $otherUser->id)
+                ->where('status', 'pending')
+                ->first();
+
+            if ($pendingReq) {
+                $sentMessagesCount = $pendingReq->messages_count;
+            } else {
+                // Check if the OTHER person sent a request to us
+                $receivedReq = \App\Models\MessageRequest::where('sender_id', $otherUser->id)
+                    ->where('receiver_id', $currentUser->id)
+                    ->where('status', 'pending')
+                    ->first();
+                if ($receivedReq) {
+                    $isMyPendingRequest = false; // It's their request, not ours.
+                }
+            }
+        }
+
         return response()->json([
             'conversation' => [
                 'id' => $conversation->id,
@@ -248,22 +278,10 @@ class MessageController extends Controller
                     'username' => $otherUser->username,
                     'foto' => $otherUser->foto ? $baseUrl . '/media/file?path=' . $otherUser->foto : null,
                 ],
-                'is_my_pending_request' => false,
-                'sent_messages_count' => 0,
+                'is_my_pending_request' => $isMyPendingRequest,
+                'sent_messages_count' => $sentMessagesCount,
             ]
-        ]);
-
-        $pendingReq = \App\Models\MessageRequest::where('sender_id', $currentUser->id)
-            ->where('receiver_id', $otherUser->id)
-            ->where('status', 'pending')
-            ->first();
-
-        if ($pendingReq) {
-            $response['conversation']['is_my_pending_request'] = true;
-            $response['conversation']['sent_messages_count'] = $pendingReq->messages_count;
-        }
-
-        return response()->json($response, 200);
+        ], 200);
     }
 
     public function messages($conversationId)
