@@ -98,25 +98,6 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    /**
-     * Accesor global para la foto de perfil.
-     * Si no tiene foto, devuelve el SVG por defecto del frontend.
-     * Si ya es una URL absoluta, la devuelve.
-     * Si es relativa, le antepone la URL del backend y storage.
-     */
-    public function getFotoAttribute($value)
-    {
-        if (!$value) {
-            return config('app.frontend_url', 'https://redut.com.mx') . '/avatar-default.svg';
-        }
-        if (str_starts_with($value, 'http')) {
-            return $value;
-        }
-        return config('app.url', 'https://api.redut.com.mx') . '/storage/' . $value;
-    }
-
-
-
     public function sendEmailVerificationNotification()
     {
         $this->notify(new VerifyEmailNotification);
