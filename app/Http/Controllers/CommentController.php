@@ -74,7 +74,7 @@ class CommentController extends Controller
                     'nombre' => $comment->user->nombre,
                     'apellidos' => $comment->user->apellidos ?? '',
                     'username' => $comment->user->username,
-                    'foto' => $comment->user->foto ? $baseUrl . '/media/' . $comment->user->foto : null,
+                    'foto' => $comment->user->foto ? $baseUrl . '/media/file?path=' . $comment->user->foto : null,
                 ],
                 'replies' => $replies->map(function($reply) use ($user, $userReplyLikes, $baseUrl) {
                     // Contar SOLO likes de esta respuesta
@@ -93,7 +93,7 @@ class CommentController extends Controller
                             'nombre' => $reply->user->nombre,
                             'apellidos' => $reply->user->apellidos ?? '',
                             'username' => $reply->user->username,
-                            'foto' => $reply->user->foto ? $baseUrl . '/media/' . $reply->user->foto : null,
+                            'foto' => $reply->user->foto ? $baseUrl . '/media/file?path=' . $reply->user->foto : null,
                         ],
                         'can_delete' => $reply->user_id === $user->id,
                     ];
@@ -149,7 +149,7 @@ class CommentController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos ?? '',
                     'username' => $user->username,
-                    'foto' => $user->foto ? $baseUrl . '/media/' . $user->foto : null,
+                    'foto' => $user->foto ? $baseUrl . '/media/file?path=' . $user->foto : null,
                 ],
                 'replies' => [],
                 'can_delete' => true,
@@ -272,7 +272,7 @@ class CommentController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos ?? '',
                     'username' => $user->username,
-                    'foto' => $user->foto ? $baseUrl . '/media/' . $user->foto : null,
+                    'foto' => $user->foto ? $baseUrl . '/media/file?path=' . $user->foto : null,
                 ],
                 'can_delete' => true,
             ]

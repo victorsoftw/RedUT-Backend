@@ -65,7 +65,7 @@ class SearchController extends Controller
                 'apellidos' => $u->apellidos ?? '',
                 'username' => $u->username,
                 'matricula' => $u->matricula,
-                'foto' => $u->foto ? $baseUrl . '/media/' . $u->foto : null,
+                'foto' => $u->foto ? $baseUrl . '/media/file?path=' . $u->foto : null,
             ];
         });
 
@@ -209,7 +209,7 @@ class SearchController extends Controller
                 ],
                 'category' => $p->category->nombre,
                 'images' => $p->images->sortBy('orden')->map(function($img) use ($baseUrl) {
-                    return $baseUrl . '/media/' . $img->imagen_url;
+                    return $baseUrl . '/media/file?path=' . $img->imagen_url;
                 }),
                 'is_favorited' => $p->isFavoritedBy($userId),
             ];

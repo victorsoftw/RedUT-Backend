@@ -284,14 +284,14 @@ public function posts($userId)
             'reactions_total' => $reactionsTotal,
             'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
                 'id' => $i->id,
-                'url' => $baseUrl . '/media/' . $i->imagen_url
+                'url' => $baseUrl . '/media/file?path=' . $i->imagen_url
             ])->values()->toArray(),
             'author' => [
                 'id' => $post->user->id,
                 'nombre' => $post->user->nombre,
                 'apellidos' => $post->user->apellidos ?? '',
                 'username' => $post->user->username,
-                'foto' => $post->user->foto ? $baseUrl . '/media/' . $post->user->foto : null,
+                'foto' => $post->user->foto ? $baseUrl . '/media/file?path=' . $post->user->foto : null,
                 'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                 'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true, // AGREGAR ESTA LÍNEA
             ],

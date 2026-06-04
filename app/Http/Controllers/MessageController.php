@@ -75,7 +75,7 @@ class MessageController extends Controller
                     'nombre' => $otherUser->nombre,
                     'apellidos' => $otherUser->apellidos ?? '',
                     'username' => $otherUser->username,
-                    'foto' => $otherUser->foto ? $baseUrl . '/media/' . $otherUser->foto : null,
+                    'foto' => $otherUser->foto ? $baseUrl . '/media/file?path=' . $otherUser->foto : null,
                 ],
                 'last_message' => ($lastMsg && $isLastMessageVisible) ? [
                     'contenido' => $lastMsg->contenido,
@@ -161,7 +161,7 @@ class MessageController extends Controller
                 'nombre' => $u->nombre,
                 'apellidos' => $u->apellidos ?? '',
                 'username' => $u->username,
-                'foto' => $u->foto ? $baseUrl . '/media/' . $u->foto : null,
+                'foto' => $u->foto ? $baseUrl . '/media/file?path=' . $u->foto : null,
             ];
         });
 
@@ -246,7 +246,7 @@ class MessageController extends Controller
                     'nombre' => $otherUser->nombre,
                     'apellidos' => $otherUser->apellidos ?? '',
                     'username' => $otherUser->username,
-                    'foto' => $otherUser->foto ? $baseUrl . '/media/' . $otherUser->foto : null,
+                    'foto' => $otherUser->foto ? $baseUrl . '/media/file?path=' . $otherUser->foto : null,
                 ],
                 'is_my_pending_request' => false,
                 'sent_messages_count' => 0,
@@ -306,7 +306,7 @@ class MessageController extends Controller
                 'contenido' => $msg->contenido,
                 'tiene_multimedia' => $msg->tiene_multimedia,
                 'media' => $msg->media->map(fn($m) => [
-                    'id' => $m->id, 'url' => $baseUrl . '/media/' . $m->file_path, 'type' => $m->type
+                    'id' => $m->id, 'url' => $baseUrl . '/media/file?path=' . $m->file_path, 'type' => $m->type
                 ]),
                 'is_mine' => $msg->sender_id === $user->id,
                 'leido' => $msg->leido, // RF-070 Palomita azul
@@ -321,7 +321,7 @@ class MessageController extends Controller
                 'sender' => [
                     'id' => $msg->sender->id,
                     'nombre' => $msg->sender->nombre,
-                    'foto' => $msg->sender->foto ? $baseUrl . '/media/' . $msg->sender->foto : null,
+                    'foto' => $msg->sender->foto ? $baseUrl . '/media/file?path=' . $msg->sender->foto : null,
                 ],
             ];
         });
@@ -599,7 +599,7 @@ class MessageController extends Controller
                     'id' => $req->sender->id,
                     'nombre' => $req->sender->nombre,
                     'apellidos' => $req->sender->apellidos ?? '',
-                    'foto' => $req->sender->foto ? $baseUrl . '/media/' . $req->sender->foto : null,
+                    'foto' => $req->sender->foto ? $baseUrl . '/media/file?path=' . $req->sender->foto : null,
                 ]
             ];
         });

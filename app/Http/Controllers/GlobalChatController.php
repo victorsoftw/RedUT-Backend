@@ -25,7 +25,7 @@ class GlobalChatController extends Controller
                     'id' => $msg->is_anonymous ? null : $msg->user?->id,
                     'nombre' => $msg->getUserDisplayName(),
                     'username' => $msg->getUserDisplayUsername(),
-                    'foto' => $msg->is_anonymous ? null : ($msg->user?->foto ? $baseUrl . '/media/' . $msg->user->foto : null),
+                    'foto' => $msg->is_anonymous ? null : ($msg->user?->foto ? $baseUrl . '/media/file?path=' . $msg->user->foto : null),
                     'is_deleted' => $msg->is_anonymous ? false : $msg->isUserDeleted(),
                     'is_egresado' => $msg->is_anonymous ? false : $msg->is_egresado,
                 ],
