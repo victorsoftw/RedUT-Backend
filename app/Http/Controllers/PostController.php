@@ -97,14 +97,14 @@ class PostController extends Controller
                 'reactions_total' => $reactionsTotal,
                 'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
                     'id' => $i->id,
-                    'url' => $baseUrl . '/storage/' . $i->imagen_url
+                    'url' => $baseUrl . '/media/' . $i->imagen_url
                 ])->values()->toArray(),
                 'author' => [
                     'id' => $post->user->id,
                     'nombre' => $post->user->nombre,
                     'apellidos' => $post->user->apellidos ?? '',
                     'username' => $post->user->username,
-                    'foto' => $post->user->foto ? $baseUrl . '/storage/' . $post->user->foto : null,
+                    'foto' => $post->user->foto ? $baseUrl . '/media/' . $post->user->foto : null,
                     'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                     'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
                 ],
@@ -168,14 +168,14 @@ class PostController extends Controller
             'reactions_total' => $reactionsTotal,
             'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
                 'id' => $i->id,
-                'url' => $baseUrl . '/storage/' . $i->imagen_url
+                'url' => $baseUrl . '/media/' . $i->imagen_url
             ])->values()->toArray(),
             'author' => [
                 'id' => $post->user->id,
                 'nombre' => $post->user->nombre,
                 'apellidos' => $post->user->apellidos ?? '',
                 'username' => $post->user->username,
-                'foto' => $post->user->foto ? $baseUrl . '/storage/' . $post->user->foto : null,
+                'foto' => $post->user->foto ? $baseUrl . '/media/' . $post->user->foto : null,
                 'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                 'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
             ],
@@ -262,14 +262,14 @@ class PostController extends Controller
                     'reactions_total' => 0,
                     'images' => $post->images->filter(fn($i) => $i->imagen_url)->map(fn($i) => [
                         'id' => $i->id,
-                        'url' => $baseUrl . '/storage/' . $i->imagen_url
+                        'url' => $baseUrl . '/media/' . $i->imagen_url
                     ])->values()->toArray(),
                     'author' => [
                         'id' => $user->id,
                         'nombre' => $user->nombre,
                         'apellidos' => $user->apellidos ?? '',
                         'username' => $user->username,
-                        'foto' => $user->foto ? $baseUrl . '/storage/' . $user->foto : null,
+                        'foto' => $user->foto ? $baseUrl . '/media/' . $user->foto : null,
                         'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                         'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
                     ],
@@ -458,7 +458,7 @@ class PostController extends Controller
                 
                 'images' => $post->images->map(fn($img) => [
                     'id' => $img->id,
-                    'url' => config('app.url') . '/storage/' . $img->imagen_url,
+                    'url' => config('app.url') . '/media/' . $img->imagen_url,
                 ]),
                 
                 'hashtags' => $post->hashtags->map(fn($tag) => [
@@ -510,7 +510,7 @@ class PostController extends Controller
                     'nombre' => $reaction->user->nombre,
                     'apellidos' => $reaction->user->apellidos ?? '',
                     'username' => $reaction->user->username,
-                    'foto' => $reaction->user->foto ? $baseUrl . '/storage/' . $reaction->user->foto : null,
+                    'foto' => $reaction->user->foto ? $baseUrl . '/media/' . $reaction->user->foto : null,
                     'carrera' => $reaction->user->carrera->nombre ?? 'Sin carrera',
                     'show_name' => $reaction->user->profile ? (bool)$reaction->user->profile->show_name : true,
                 ]

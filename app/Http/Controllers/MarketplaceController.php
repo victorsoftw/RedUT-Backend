@@ -139,7 +139,7 @@ class MarketplaceController extends Controller
             'images' => $product->images->sortBy('orden')->map(function($img) use ($baseUrl) {
                 return [
                     'id' => $img->id,
-                    'url' => $baseUrl . '/storage/' . $img->imagen_url
+                    'url' => $baseUrl . '/media/' . $img->imagen_url
                 ];
             })->values(),
             'seller' => [
@@ -147,7 +147,7 @@ class MarketplaceController extends Controller
                 'nombre' => $product->user->nombre,
                 'apellidos' => $product->user->apellidos ?? '',
                 'username' => $product->user->username,
-                'foto' => $product->user->foto ? $baseUrl . '/storage/' . $product->user->foto : null,
+                'foto' => $product->user->foto ? $baseUrl . '/media/' . $product->user->foto : null,
                 'carrera' => $product->user->carrera->nombre ?? '',
                 'rating' => round($product->getSellerRating(), 1), // RF-134
                 'total_reviews' => $product->getSellerReviewsCount(),
@@ -165,7 +165,7 @@ class MarketplaceController extends Controller
                     'author' => [
                         'username' => $q->user->username,
                         'nombre' => $q->user->nombre,
-                        'foto' => $q->user->foto ? $baseUrl . '/storage/' . $q->user->foto : null,
+                        'foto' => $q->user->foto ? $baseUrl . '/media/' . $q->user->foto : null,
                     ]
                 ];
             })
@@ -372,7 +372,7 @@ class MarketplaceController extends Controller
                 'carrera' => $p->user->carrera->nombre ?? '',
             ],
             'images' => $p->images->sortBy('orden')->map(function($img) use ($baseUrl) {
-                return $baseUrl . '/storage/' . $img->imagen_url;
+                return $baseUrl . '/media/' . $img->imagen_url;
             })->values(),
             'is_favorited' => $p->isFavoritedBy($userId),
             'is_mine' => $p->user_id === $userId,

@@ -10,8 +10,8 @@ Route::view('/legal/terminos', 'legal.terminos');
 Route::view('/legal/privacidad', 'legal.privacidad');
 Route::view('/legal/cookies', 'legal.cookies');
 
-// Serve files directly from the storage volume
-Route::get('/storage/{path}', function ($path) {
+// Serve files directly from the storage volume using a unique route name to avoid static file conflicts
+Route::get('/media/{path}', function ($path) {
     $fullPath = storage_path('app/public/' . $path);
     
     if (!file_exists($fullPath)) {

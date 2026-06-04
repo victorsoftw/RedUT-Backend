@@ -49,7 +49,7 @@ class PostTestController extends Controller
                     $test3[] = [
                         'id' => $img->id,
                         'imagen_url_raw' => $img->imagen_url,
-                        'url_generated' => config('app.url') . '/storage/' . $img->imagen_url,
+                        'url_generated' => config('app.url') . '/media/' . $img->imagen_url,
                         'file_exists' => Storage::disk('public')->exists($img->imagen_url),
                     ];
                 }
