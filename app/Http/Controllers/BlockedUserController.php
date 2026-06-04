@@ -93,7 +93,7 @@ class BlockedUserController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos,
                     'username' => $user->username,
-                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                     'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
                 ];
             });
@@ -101,3 +101,7 @@ class BlockedUserController extends Controller
         return response()->json(['users' => $blockedUsers]);
     }
 }
+
+
+
+

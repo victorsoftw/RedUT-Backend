@@ -36,3 +36,7 @@ class CatalogoController extends Controller
         return response()->json($statuses, 200);
     }
 }
+
+
+
+

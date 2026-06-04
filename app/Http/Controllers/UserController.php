@@ -52,7 +52,7 @@ class UserController extends Controller
                     'username' => $user->username,
                     'email' => $user->email,
                     'matricula' => $user->matricula,
-                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                     'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                     'genero' => $user->profile->genero ?? null,
                     'show_name' => $user->profile ? (bool)$user->profile->show_name : true, // AGREGAR ESTA LÍNEA
@@ -111,7 +111,7 @@ class UserController extends Controller
                 'nombre' => $user->nombre,
                 'apellidos' => $user->apellidos,
                 'username' => $user->username,
-                'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                 'genero' => $user->profile->genero ?? null,
                 'connection' => 'Misma carrera',
@@ -156,7 +156,7 @@ class UserController extends Controller
                     'nombre' => $follower->nombre,
                     'apellidos' => $follower->apellidos,
                     'username' => $follower->username,
-                    'foto' => $follower->foto ? asset('storage/' . $follower->foto) : null,
+                    'foto' => $follower->foto ? config('app.url') . '/media/file?path=' . $follower->foto : null,
                     'genero' => $follower->profile->genero ?? null,
                     'show_name' => $follower->profile ? (bool)$follower->profile->show_name : true, // AGREGAR ESTA LÍNEA
                 ];
@@ -195,7 +195,7 @@ class UserController extends Controller
                     'nombre' => $followed->nombre,
                     'apellidos' => $followed->apellidos,
                     'username' => $followed->username,
-                    'foto' => $followed->foto ? asset('storage/' . $followed->foto) : null,
+                    'foto' => $followed->foto ? config('app.url') . '/media/file?path=' . $followed->foto : null,
                     'genero' => $followed->profile->genero ?? null,
                     'show_name' => $followed->profile ? (bool)$followed->profile->show_name : true, // AGREGAR ESTA LÍNEA
                 ];
@@ -303,3 +303,7 @@ public function posts($userId)
     return response()->json(['posts' => $formatted], 200);
 }
 }
+
+
+
+

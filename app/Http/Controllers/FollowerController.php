@@ -301,7 +301,7 @@ class FollowerController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos,
                     'username' => $user->username,
-                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                     'genero' => $user->profile->genero ?? null,
                     'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
                 ];
@@ -351,7 +351,7 @@ class FollowerController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos,
                     'username' => $user->username,
-                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                     'genero' => $user->profile->genero ?? null,
                     'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
                 ];
@@ -409,7 +409,7 @@ class FollowerController extends Controller
                 'nombre' => $user->nombre,
                 'apellidos' => $user->apellidos,
                 'username' => $user->username,
-                'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                 'genero' => $user->profile->genero ?? null,
                 'connection' => 'Misma carrera',
@@ -461,7 +461,7 @@ class FollowerController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos,
                     'username' => $user->username,
-                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                     'genero' => $user->profile->genero ?? null,
                     'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
                 ];
@@ -491,3 +491,7 @@ class FollowerController extends Controller
         ], 200);
     }
 }
+
+
+
+

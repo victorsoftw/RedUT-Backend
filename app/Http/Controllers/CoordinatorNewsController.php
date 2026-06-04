@@ -185,3 +185,7 @@ class CoordinatorNewsController extends Controller
         return response()->json(['message' => 'Vista registrada']);
     }
 }
+
+
+
+

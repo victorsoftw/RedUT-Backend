@@ -302,3 +302,7 @@ class GlobalChatController extends Controller
         ], 200);
     }
 }
+
+
+
+

@@ -107,6 +107,7 @@ class PostController extends Controller
                     'foto' => $post->user->foto ? $baseUrl . '/media/file?path=' . $post->user->foto : null,
                     'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                     'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
+                    'genero' => $post->user->profile->genero ?? null,
                 ],
                 'can_edit' => $post->user_id === $user->id,
                 'can_delete' => $post->user_id === $user->id,
@@ -178,6 +179,7 @@ class PostController extends Controller
                 'foto' => $post->user->foto ? $baseUrl . '/media/file?path=' . $post->user->foto : null,
                 'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                 'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
+                'genero' => $post->user->profile->genero ?? null,
             ],
             'can_edit' => $post->user_id === $user->id,
             'can_delete' => $post->user_id === $user->id,
@@ -272,6 +274,7 @@ class PostController extends Controller
                         'foto' => $user->foto ? $baseUrl . '/media/file?path=' . $user->foto : null,
                         'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                         'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
+                        'genero' => $user->profile->genero ?? null,
                     ],
                     'can_edit' => true,
                     'can_delete' => true,
@@ -451,9 +454,10 @@ class PostController extends Controller
                     'nombre' => $post->user->nombre,
                     'apellidos' => $post->user->apellidos,
                     'username' => $post->user->username,
-                    'foto' => $post->user->foto ? asset('storage/' . $post->user->foto) : null,
+                    'foto' => $post->user->foto ? config('app.url') . '/media/file?path=' . $post->user->foto : null,
                     'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
                     'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
+                    'genero' => $post->user->profile->genero ?? null,
                 ],
                 
                 'images' => $post->images->map(fn($img) => [
@@ -513,6 +517,7 @@ class PostController extends Controller
                     'foto' => $reaction->user->foto ? $baseUrl . '/media/file?path=' . $reaction->user->foto : null,
                     'carrera' => $reaction->user->carrera->nombre ?? 'Sin carrera',
                     'show_name' => $reaction->user->profile ? (bool)$reaction->user->profile->show_name : true,
+                    'genero' => $reaction->user->profile->genero ?? null,
                 ]
             ];
         });
@@ -528,3 +533,7 @@ class PostController extends Controller
         ]);
     }
 }
+
+
+
+

@@ -14,3 +14,7 @@ class UserActivityController extends Controller
         return response()->json($user->activities()->latest()->get());
     }
 }
+
+
+
+

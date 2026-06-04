@@ -75,3 +75,7 @@ class UserDeviceController extends Controller
         return response()->json(['message' => 'Todas las demás sesiones han sido cerradas.']);
     }
 }
+
+
+
+

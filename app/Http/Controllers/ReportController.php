@@ -111,3 +111,7 @@ class ReportController extends Controller
         return response()->json(['sanctions' => $sanctions], 200);
     }
 }
+
+
+
+

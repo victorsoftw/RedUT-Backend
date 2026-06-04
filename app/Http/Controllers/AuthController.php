@@ -761,7 +761,7 @@ class AuthController extends Controller
     {
         if (!$foto) return null;
         if (str_starts_with($foto, 'http')) return $foto; // URL de Google
-        return asset('storage/' . $foto);
+        return config('app.url') . '/media/file?path=' . $foto;
     }
 
     /** Detecta el nombre del dispositivo desde el User-Agent */
@@ -776,3 +776,7 @@ class AuthController extends Controller
         return 'Dispositivo desconocido';
     }
 }
+
+
+
+

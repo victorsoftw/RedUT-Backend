@@ -77,7 +77,7 @@ class GoogleAuthController extends Controller
         $fotoUrl = null;
     if ($user->foto && !str_starts_with($user->foto, 'http')) {
         // Solo si es ruta local
-        $fotoUrl = asset('storage/' . $user->foto);
+        $fotoUrl = config('app.url') . '/media/file?path=' . $user->foto;
     }
 
         return response()->json([
@@ -101,3 +101,7 @@ class GoogleAuthController extends Controller
         ], 200);
     }
 }
+
+
+
+

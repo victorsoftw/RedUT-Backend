@@ -295,3 +295,7 @@ class SuperAdminAdminController extends Controller
         return response()->json(['success' => true, 'data' => $logs]);
     }
 }
+
+
+
+

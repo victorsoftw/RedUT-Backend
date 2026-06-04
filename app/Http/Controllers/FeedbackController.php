@@ -53,3 +53,7 @@ class FeedbackController extends Controller
         return response()->json(['message' => 'Feedback eliminado correctamente']);
     }
 }
+
+
+
+

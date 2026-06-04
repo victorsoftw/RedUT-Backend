@@ -43,7 +43,7 @@ class UserProfileController extends Controller
                 'username' => $user->username,
                 'email' => $user->email,
                 'matricula' => $user->matricula,
-                'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera' => $user->carrera?->nombre ?? 'Sin carrera',
                 'carrera_id' => $user->carrera_id,
                 'universidad' => $user->universidad?->nombre ?? 'Sin universidad',
@@ -228,7 +228,7 @@ class UserProfileController extends Controller
         return response()->json([
             'message' => 'Foto actualizada correctamente',
             'path' => $path,
-            'url' => asset('storage/' . $path),
+            'url' => config('app.url') . '/media/file?path=' . $path,
         ], 200);
     }
 
@@ -288,7 +288,7 @@ class UserProfileController extends Controller
         return response()->json([
             'message' => 'Foto de portada actualizada exitosamente',
             'path' => $path,
-            'url' => asset('storage/' . $path),
+            'url' => config('app.url') . '/media/file?path=' . $path,
         ], 200);
     }
 
@@ -322,7 +322,7 @@ class UserProfileController extends Controller
                     'nombre' => $user->nombre,
                     'apellidos' => $user->apellidos,
                     'username' => $user->username,
-                    'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                    'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 ],
                 'is_blocked' => true,
             ], 200);
@@ -339,7 +339,7 @@ class UserProfileController extends Controller
                 'username' => $user->profile && $user->profile->show_username ? $user->username : null, // PRIVACIDAD USERNAME
                 'matricula' => $user->profile && $user->profile->show_matricula ? $user->matricula : null, // PRIVACIDAD MATRÍCULA
                 'email' => $user->profile && $user->profile->show_email ? $user->email : null,
-                'foto' => $user->foto ? asset('storage/' . $user->foto) : null,
+                'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera' => $user->carrera?->nombre ?? 'Sin carrera',
                 'universidad' => $user->universidad?->nombre ?? 'Sin universidad',
                 'direccion' => $user->direccionAcademica?->nombre ?? 'Sin dirección académica',
@@ -351,7 +351,7 @@ class UserProfileController extends Controller
                 'genero' => $user->profile && $user->profile->show_genero ? $user->profile->genero : null,
                 'ubicacion' => $user->profile && $user->profile->show_ubicacion ? $user->profile->ubicacion : null,
                 'website' => $user->profile && $user->profile->show_website ? $user->profile->website : null,
-                'foto_portada' => $user->profile->foto_portada ? asset('storage/' . $user->profile->foto_portada) : null,
+                'foto_portada' => $user->profile->foto_portada ? config('app.url') . '/media/file?path=' . $user->profile->foto_portada : null,
                 'sentimental_status' => $user->profile && $user->profile->show_sentimental && $user->profile->estado_sentimental ? ['status' => $user->profile->estado_sentimental] : null,
                 'actividad_extracurricular' => $user->profile && $user->profile->show_actividad && $user->profile->actividadExtracurricular 
                     ? [
@@ -394,3 +394,7 @@ class UserProfileController extends Controller
         ], 200);
     }
 }
+
+
+
+

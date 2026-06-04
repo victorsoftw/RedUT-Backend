@@ -218,3 +218,7 @@ class SearchController extends Controller
         return response()->json(['products' => $formatted], 200);
     }
 }
+
+
+
+
