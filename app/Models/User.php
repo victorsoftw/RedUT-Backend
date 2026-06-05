@@ -114,6 +114,16 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function getIsOnlineAttribute()
     {
+        if ($this->relationLoaded('settings') && $this->settings) {
+            if (!$this->settings->show_online_status) {
+                return false;
+            }
+        } elseif ($this->settings()->exists()) {
+            if (!$this->settings()->first()->show_online_status) {
+                return false;
+            }
+        }
+        
         return $this->last_seen_at && $this->last_seen_at->diffInMinutes(now()) <= 3;
     }
 
