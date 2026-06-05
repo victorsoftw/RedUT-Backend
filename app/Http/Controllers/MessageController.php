@@ -329,7 +329,7 @@ class MessageController extends Controller
                 'is_mine' => $msg->sender_id === $user->id,
                 'leido' => $msg->leido, // RF-070 Palomita azul
                 'editado' => $msg->editado,
-                'created_at' => $msg->created_at->format('H:i'),
+                'created_at' => $msg->created_at->toISOString(),
                 'created_at_full' => $msg->created_at->format('d/m/Y H:i'),
                 'reply_to' => $msg->replyTo ? [ // RF-071 Quote
                     'id' => $msg->replyTo->id,
