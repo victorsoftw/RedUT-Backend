@@ -396,7 +396,7 @@ Route::middleware(['auth:sanctum', 'role:3'])->prefix('coordinator')->group(func
         Route::post('/', [App\Http\Controllers\CoordinatorEventController::class, 'store']);
         Route::put('/{id}', [App\Http\Controllers\CoordinatorEventController::class, 'update']);
         Route::delete('/{id}', [App\Http\Controllers\CoordinatorEventController::class, 'destroy']);
-        Route::post('/{eventId}/comments/{commentId}/reply', [App\Http\Controllers\CoordinatorEventController::class, 'replyComment']);
+        // Route::post('/{eventId}/comments/{commentId}/reply', [App\Http\Controllers\CoordinatorEventController::class, 'replyComment']); // Moved to public
     });
     
     // Modulo 3: Gestión de Noticias y Anuncios
@@ -405,7 +405,7 @@ Route::middleware(['auth:sanctum', 'role:3'])->prefix('coordinator')->group(func
         Route::post('/', [App\Http\Controllers\CoordinatorNewsController::class, 'store']);
         Route::put('/{id}', [App\Http\Controllers\CoordinatorNewsController::class, 'update']);
         Route::delete('/{id}', [App\Http\Controllers\CoordinatorNewsController::class, 'destroy']);
-        Route::post('/{newsId}/comments/{commentId}/reply', [App\Http\Controllers\CoordinatorNewsController::class, 'replyComment']);
+        // Route::post('/{newsId}/comments/{commentId}/reply', [App\Http\Controllers\CoordinatorNewsController::class, 'replyComment']); // Moved to public
     });
     
     // Modulo 4: Estadísticas de mis publicaciones
@@ -435,6 +435,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('news/{id}/react', [App\Http\Controllers\CoordinatorNewsController::class, 'react']);
     Route::get('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'getComments']);
     Route::post('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'addComment']);
+
+    // Public replies for events and news
+    Route::post('events/{id}/comments/{commentId}/replies', [App\Http\Controllers\CoordinatorEventController::class, 'replyComment']);
+    Route::post('news/{id}/comments/{commentId}/replies', [App\Http\Controllers\CoordinatorNewsController::class, 'replyComment']);
 });
 
 

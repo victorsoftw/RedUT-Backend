@@ -304,16 +304,18 @@ class UserRegistrationService
 
         $user = $this->createUserFromData($userData, markVerified: true);
 
-        // Enviar email de bienvenida
+        // Enviar email de bienvenida (DESACTIVADO TEMPORALMENTE)
+        /*
         try {
             Mail::to($user->email)->send(new WelcomeMail($user));
-            Log::info('📧 Email de bienvenida enviado (Google)', ['email' => $email]);
+            Log::info('✅ Email de bienvenida enviado (Google)', ['email' => $email]);
         } catch (\Exception $e) {
             Log::error('❌ Error al enviar email de bienvenida (Google)', [
                 'email' => $email,
                 'error' => $e->getMessage(),
             ]);
         }
+        */
 
         return $user;
     }

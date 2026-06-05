@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use App\Jobs\NotifyNewPublication;
 
 class CoordinatorEventController extends Controller
 {
@@ -17,7 +18,7 @@ class CoordinatorEventController extends Controller
     {
         $userId = Auth::id();
         $query = Event::with([
-            'createdBy:id,nombre,apellidos,foto',
+            'createdBy:id,nombre,apellidos,foto,email',
             'images',
             'attachments',
             'reactions' => function($q) use ($userId) {
@@ -97,6 +98,10 @@ class CoordinatorEventController extends Controller
 
             DB::commit();
             $event->load(['images', 'attachments']);
+            
+            // Despachar notificación
+            NotifyNewPublication::dispatch('event', $event->id, $event->titulo);
+            
             return response()->json(['message' => 'Evento creado', 'event' => $event], 201);
         } catch (\Exception $e) {
             DB::rollBack();

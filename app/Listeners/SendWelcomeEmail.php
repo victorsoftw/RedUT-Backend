@@ -11,6 +11,7 @@ class SendWelcomeEmail
     public function handle(Verified $event)
     {
         $user = $event->user;
-        Mail::to($user->email)->send(new WelcomeMail($user));
+        // Desactivado temporalmente por límite de cuota
+        // Mail::to($user->email)->send(new WelcomeMail($user));
     }
 }

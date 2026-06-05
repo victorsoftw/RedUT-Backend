@@ -82,6 +82,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'remember_token',
         'admin_verification_code',
+        'google_token'
     ];
 
     /**
@@ -94,8 +95,26 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'fecha_ingreso' => 'date',
             'fecha_graduacion_esperada' => 'date',
+            'activo' => 'boolean',
+            'last_seen_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The accessors to append to the model's array form.
+     *
+     * @var array
+     */
+    protected $appends = ['is_online'];
+
+    /**
+     * Dynamically calculate if user is online based on last_seen_at
+     */
+    public function getIsOnlineAttribute()
+    {
+        return $this->last_seen_at && $this->last_seen_at->diffInMinutes(now()) <= 3;
     }
 
     public function sendEmailVerificationNotification()

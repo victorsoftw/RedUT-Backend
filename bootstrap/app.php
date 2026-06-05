@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'student' => \App\Http\Middleware\StudentOnly::class,
         ]);
+        $middleware->api(append: [
+            \App\Http\Middleware\UpdateUserOnlineStatus::class,
+        ]);
         
     })
     ->withMiddleware(function (Middleware $middleware): void {

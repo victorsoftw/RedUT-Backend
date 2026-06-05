@@ -9,6 +9,7 @@ use App\Models\NewsCommentReply;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Jobs\NotifyNewPublication;
 
 class CoordinatorNewsController extends Controller
 {
@@ -16,7 +17,7 @@ class CoordinatorNewsController extends Controller
     {
         $userId = Auth::id();
         $query = News::with([
-            'createdBy:id,nombre,apellidos,foto',
+            'createdBy:id,nombre,apellidos,foto,email',
             'images',
             'attachments',
             'reactions' => function($q) use ($userId) {
@@ -88,6 +89,10 @@ class CoordinatorNewsController extends Controller
 
             DB::commit();
             $news->load(['images', 'attachments']);
+            
+            // Despachar notificación
+            NotifyNewPublication::dispatch('news', $news->id, $news->titulo);
+            
             return response()->json(['message' => 'Noticia creada', 'news' => $news], 201);
         } catch (\Exception $e) {
             DB::rollBack();

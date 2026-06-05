@@ -163,14 +163,16 @@ class AuthController extends Controller
             Cache::forget('pending_reg:' . $token);
             Cache::forget('pending_reg_email:' . md5($userData['email']));
 
-            // Enviar email de bienvenida
+            // Enviar email de bienvenida DESACTIVADO TEMPORALMENTE (Límite Resend)
+            /*
             try {
                 Mail::to($user->email)->send(new WelcomeMail($user));
-                Log::info('📧 Email de bienvenida enviado tras verificación', ['email' => $user->email]);
+                Log::info('✅ Email de bienvenida enviado tras verificación', ['email' => $user->email]);
             } catch (\Exception $e) {
                 Log::error('❌ Error al enviar email de bienvenida', ['error' => $e->getMessage()]);
                 // No fallamos el registro si el email de bienvenida falla
             }
+            */
 
             Log::info('✅ Usuario registrado exitosamente tras verificación de email', [
                 'id'    => $user->id,
