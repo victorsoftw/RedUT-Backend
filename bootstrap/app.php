@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->api(append: [
             \App\Http\Middleware\UpdateUserOnlineStatus::class,
+            \App\Http\Middleware\StudentMaintenanceMiddleware::class,
         ]);
         
     })

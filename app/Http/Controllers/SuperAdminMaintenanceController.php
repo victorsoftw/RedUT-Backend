@@ -101,14 +101,8 @@ class SuperAdminMaintenanceController extends Controller
             $secret  = 'superadmin-bypass-' . bin2hex(random_bytes(8));
             $message = $request->get('message', 'El sistema está en mantenimiento. Por favor vuelve más tarde.');
 
-            Artisan::call('down', [
-                '--secret'  => $secret,
-                '--render'  => 'errors::503',
-                '--retry'   => '60',
-                '--refresh' => '60',
-            ]);
-
-            // Guardar mensaje personalizado y secret en .env o cache
+            // Guardar mensaje personalizado y secret en json
+            // Esto activará nuestro middleware personalizado StudentMaintenanceMiddleware
             file_put_contents(storage_path('maintenance_info.json'), json_encode([
                 'message'    => $message,
                 'secret'     => $secret,
@@ -124,7 +118,7 @@ class SuperAdminMaintenanceController extends Controller
                 'secret'  => $secret,
             ]);
         } else {
-            Artisan::call('up');
+            // Eliminar el archivo json desactiva nuestro middleware personalizado
 
             if (File::exists(storage_path('maintenance_info.json'))) {
                 File::delete(storage_path('maintenance_info.json'));
@@ -145,10 +139,10 @@ class SuperAdminMaintenanceController extends Controller
     public function maintenanceStatus()
     {
         $infoPath = storage_path('maintenance_info.json');
-        $isDown   = File::exists(storage_path('framework/down'));
+        $isDown   = File::exists($infoPath);
 
         $info = null;
-        if (File::exists($infoPath)) {
+        if ($isDown) {
             $info = json_decode(File::get($infoPath), true);
         }
 
