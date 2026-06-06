@@ -96,21 +96,10 @@ class UserController extends Controller
             ->where('estado', 'activo')
             ->whereNotNull('carrera_id'); // QUE TENGAN CARRERA
 
-        // Obtener el nombre base de la carrera del usuario actual
-        $baseCareerName = '';
-        if ($currentUser->carrera) {
-            $baseCareerName = preg_replace('/^(Técnico Superior Universitario en|Ingeniería en|Licenciatura en)\s+/ui', '', $currentUser->carrera->nombre);
-            $baseCareerName = trim($baseCareerName);
-        }
-
-        if ($filter === 'carrera' && $baseCareerName !== '') {
-            $query->whereHas('carrera', function($q) use ($baseCareerName) {
-                $q->where('nombre', 'like', "%$baseCareerName%");
-            });
-        } else if ($filter === 'otras' && $baseCareerName !== '') {
-            $query->whereHas('carrera', function($q) use ($baseCareerName) {
-                $q->where('nombre', 'not like', "%$baseCareerName%");
-            });
+        if ($filter === 'carrera') {
+            $query->where('carrera_id', $currentUser->carrera_id);
+        } else if ($filter === 'otras') {
+            $query->where('carrera_id', '!=', $currentUser->carrera_id);
         }
 
         $suggestions = $query->with(['carrera', 'profile'])
@@ -123,15 +112,7 @@ class UserController extends Controller
             return $user->rol_id === 4; // Double-check
         });
         
-        $result = $suggestions->map(function($user) use ($currentUser, $baseCareerName) {
-            $userBaseCareer = '';
-            if ($user->carrera) {
-                $userBaseCareer = preg_replace('/^(Técnico Superior Universitario en|Ingeniería en|Licenciatura en)\s+/ui', '', $user->carrera->nombre);
-                $userBaseCareer = trim($userBaseCareer);
-            }
-            
-            $isSameCareer = ($baseCareerName !== '' && $userBaseCareer === $baseCareerName);
-
+        $result = $suggestions->map(function($user) use ($currentUser) {
             return [
                 'id' => $user->id,
                 'nombre' => $user->nombre,
@@ -140,7 +121,7 @@ class UserController extends Controller
                 'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                 'genero' => $user->profile->genero ?? null,
-                'connection' => $isSameCareer ? 'Misma carrera' : 'Otra carrera',
+                'connection' => $user->carrera_id === $currentUser->carrera_id ? 'Misma carrera' : 'Otra carrera',
                 'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
             ];
         })->values();
