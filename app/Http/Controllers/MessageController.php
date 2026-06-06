@@ -123,18 +123,19 @@ class MessageController extends Controller
                 $activeConversations[count($activeConversations) - 1]['is_my_pending_request'] = true;
                 $activeConversations[count($activeConversations) - 1]['sent_messages_count'] = $pendingReq->messages_count;
             }
-    
-            return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'error' => 'Error in conversations',
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
-            ], 500);
-        }
+        } // <--- CIERRA EL FOREACH AQUI!
+
+        return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'error' => 'Error in conversations',
+            'message' => $e->getMessage(),
+            'file' => $e->getFile(),
+            'line' => $e->getLine(),
+            'trace' => $e->getTraceAsString()
+        ], 500);
     }
+}
 
     /**
      * RF-065: Eliminar conversación completa
