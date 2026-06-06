@@ -486,9 +486,15 @@ public function block($userId)
      */
     public function isGraduated(): bool
     {
-        if (!$this->fecha_graduacion_esperada) {
+        if (empty($this->fecha_graduacion_esperada)) {
             return false;
         }
-        return now()->subMonth()->greaterThan($this->fecha_graduacion_esperada);
+        
+        try {
+            $expectedDate = \Carbon\Carbon::parse($this->fecha_graduacion_esperada);
+            return now()->subMonth()->greaterThan($expectedDate);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 }
