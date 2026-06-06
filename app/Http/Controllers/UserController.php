@@ -78,6 +78,7 @@ class UserController extends Controller
         }
         
         $limit = $request->input('limit', 5);
+        $filter = $request->input('filter', 'carrera'); // 'carrera' o 'todos'
         
         // Obtener IDs de usuarios que ya sigue
         $followingIds = DB::table('followers')
@@ -88,14 +89,20 @@ class UserController extends Controller
         // IDs a excluir: tu ID + los que sigues
         $excludeIds = array_merge([$currentUser->id], $followingIds);
         
-        // QUERY CON FILTROS ULTRA ESTRICTOS
-        $suggestions = User::query()
+        // QUERY CON FILTROS
+        $query = User::query()
             ->whereNotIn('id', $excludeIds)
             ->where('rol_id', 4) // SOLO ESTUDIANTES (NO 1, NO 2)
             ->where('estado', 'activo')
-            ->whereNotNull('carrera_id') // QUE TENGAN CARRERA
-            ->where('carrera_id', $currentUser->carrera_id) // MISMA CARRERA
-            ->with(['carrera', 'profile'])
+            ->whereNotNull('carrera_id'); // QUE TENGAN CARRERA
+
+        if ($filter === 'carrera') {
+            $query->where('carrera_id', $currentUser->carrera_id); // MISMA CARRERA
+        } else if ($filter === 'otras') {
+            $query->where('carrera_id', '!=', $currentUser->carrera_id); // OTRAS CARRERAS
+        }
+
+        $suggestions = $query->with(['carrera', 'profile'])
             ->inRandomOrder()
             ->limit($limit)
             ->get();
@@ -114,7 +121,7 @@ class UserController extends Controller
                 'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera' => $user->carrera->nombre ?? 'Sin carrera',
                 'genero' => $user->profile->genero ?? null,
-                'connection' => 'Misma carrera',
+                'connection' => $user->carrera_id === $currentUser->carrera_id ? 'Misma carrera' : 'Otra carrera',
                 'show_name' => $user->profile ? (bool)$user->profile->show_name : true, // AGREGAR ESTA LÍNEA
             ];
         })->values();
