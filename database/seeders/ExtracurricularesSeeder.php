@@ -13,7 +13,7 @@ class ExtracurricularesSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('actividades_extracurriculares')->insert([
+        DB::table('actividades_extracurriculares')->insertOrIgnore([
             ['nombre' => 'Futbol'],
             ['nombre' => 'Béisbol'],
             ['nombre' => 'Basquetbol'],

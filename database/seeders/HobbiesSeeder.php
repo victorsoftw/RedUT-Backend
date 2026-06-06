@@ -13,7 +13,7 @@ class HobbiesSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('hobbies')->insert([
+        DB::table('hobbies')->insertOrIgnore([
             ['nombre' => 'Deportes'],
             ['nombre' => 'Musica'],
             ['nombre' => 'Arte'],
