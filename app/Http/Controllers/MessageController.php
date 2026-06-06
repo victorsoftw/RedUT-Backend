@@ -23,13 +23,14 @@ class MessageController extends Controller
      */
     public function conversations()
     {
-        $user = Auth::user();
-
-        if ($user->rol_id !== 4 || $user->isGraduated()) {
-            return response()->json(['conversations' => []], 403);
-        }
-
-        $blockedIds = $user->getBlockedUserIds();
+        try {
+            $user = Auth::user();
+    
+            if ($user->rol_id !== 4 || $user->isGraduated()) {
+                return response()->json(['conversations' => []], 403);
+            }
+    
+            $blockedIds = $user->getBlockedUserIds();
 
         // RF-060: Lista de conversaciones activas
         // RF-056: Ocultar o eliminar si el otro usuario se graduó
@@ -55,7 +56,7 @@ class MessageController extends Controller
             $otherUser = $conv->getOtherUser($user->id);
             
             // RF-056: Si el otro usuario se gradúa, la conversación "desaparece"
-            if ($otherUser && $otherUser->isGraduated()) {
+            if (!$otherUser || $otherUser->isGraduated()) {
                 continue;
             }
 
@@ -66,6 +67,28 @@ class MessageController extends Controller
             if ($lastMsg) {
                 if ($lastMsg->deleted_for_all_at) $isLastMessageVisible = false;
                 if (is_array($lastMsg->deleted_by) && in_array($user->id, $lastMsg->deleted_by)) $isLastMessageVisible = false;
+            }
+            
+            $safeLastMessageAt = null;
+            if ($conv->last_message_at) {
+                try {
+                    $safeLastMessageAt = \Carbon\Carbon::parse($conv->last_message_at)->diffForHumans();
+                } catch (\Throwable $e) {}
+            }
+            $safeUpdatedAt = 'Reciente';
+            if ($conv->updated_at) {
+                try {
+                    $safeUpdatedAt = \Carbon\Carbon::parse($conv->updated_at)->diffForHumans();
+                } catch (\Throwable $e) {}
+            }
+
+            $safeMsgCreatedAt = '';
+            if ($lastMsg && $lastMsg->created_at) {
+                try {
+                    $safeMsgCreatedAt = \Carbon\Carbon::parse($lastMsg->created_at)->diffForHumans();
+                } catch (\Throwable $e) {
+                    $safeMsgCreatedAt = 'Reciente';
+                }
             }
 
             $activeConversations[] = [
@@ -80,12 +103,12 @@ class MessageController extends Controller
                 'last_message' => ($lastMsg && $isLastMessageVisible) ? [
                     'contenido' => $lastMsg->contenido,
                     'tiene_multimedia' => $lastMsg->tiene_multimedia,
-                    'created_at' => $lastMsg->created_at->diffForHumans(),
+                    'created_at' => $safeMsgCreatedAt,
                     'is_mine' => $lastMsg->sender_id === $user->id,
                     'leido' => $lastMsg->leido
                 ] : null,
                 'unread_count' => $conv->unreadCount($user->id),
-                'updated_at' => $conv->last_message_at?->diffForHumans() ?? $conv->updated_at->diffForHumans(),
+                'updated_at' => $safeLastMessageAt ?? $safeUpdatedAt,
                 'is_my_pending_request' => false,
                 'sent_messages_count' => 0,
             ];
@@ -100,9 +123,17 @@ class MessageController extends Controller
                 $activeConversations[count($activeConversations) - 1]['is_my_pending_request'] = true;
                 $activeConversations[count($activeConversations) - 1]['sent_messages_count'] = $pendingReq->messages_count;
             }
+    
+            return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'error' => 'Error in conversations',
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString()
+            ], 500);
         }
-
-        return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
     }
 
     /**
@@ -329,8 +360,8 @@ class MessageController extends Controller
                 'is_mine' => $msg->sender_id === $user->id,
                 'leido' => $msg->leido, // RF-070 Palomita azul
                 'editado' => $msg->editado,
-                'created_at' => $msg->created_at->toISOString(),
-                'created_at_full' => $msg->created_at->format('d/m/Y H:i'),
+                'created_at' => \Carbon\Carbon::parse($msg->created_at)->toISOString(),
+                'created_at_full' => \Carbon\Carbon::parse($msg->created_at)->format('d/m/Y H:i'),
                 'reply_to' => $msg->replyTo ? [ // RF-071 Quote
                     'id' => $msg->replyTo->id,
                     'contenido' => $msg->replyTo->contenido,
