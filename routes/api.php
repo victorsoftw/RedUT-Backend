@@ -103,6 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/desactivar-cuenta', [AuthController::class, 'deactivateAccount']);
     Route::post('/reactivar-cuenta', [AuthController::class, 'reactivateAccount']);
+    Route::post('/eliminar-cuenta/solicitar', [AuthController::class, 'requestAccountDeletion']);
     Route::delete('/eliminar-cuenta', [AuthController::class, 'deleteAccount']);
 
     // PERFIL

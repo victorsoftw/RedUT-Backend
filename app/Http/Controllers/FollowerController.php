@@ -362,6 +362,9 @@ class FollowerController extends Controller
 
     /**
      * Sugerencias de usuarios (SOLO ESTUDIANTES)
+     *
+     * filter=carrera → usuarios del MISMO grupo de carrera (TSU + Ing/Lic del mismo prefijo al01-al09)
+     * filter=otras   → usuarios de OTROS grupos de carrera (prefijos distintos al del usuario actual)
      */
     public function suggestions(Request $request)
     {
@@ -375,9 +378,55 @@ class FollowerController extends Controller
             ], 200);
         }
 
-        $limit = $request->input('limit', 5);
+        $limit  = (int) $request->input('limit', 5);
+        $filter = $request->input('filter', 'carrera'); // 'carrera' | 'otras'
 
-        // Obtener IDs que ya sigue
+        // ─── Mapa completo TSU código → Ing/Lic código ───────────────────────
+        // Espejo exacto del UserRegistrationService::$mapeoCarreras
+        $mapeoCarreras = [
+            'tidsm'         => 'idgs',
+            'admin'         => 'lic_rrhh',
+            'mercadotecnia' => 'lic_innovacion_mercado',
+            'turismo'       => 'lic_desarrollo_turistico',
+            'gastronomia'   => 'lic_gastronomia',
+            'contaduria'    => 'lic_contaduria',
+            'agro'          => 'ing_agrobio',
+            'procesos'      => 'ing_procesos',
+            'acuicultura'   => 'ing_acuicultura',
+        ];
+        // ─── Obtener prefijo de la matrícula (dígitos 3 y 4) ──────────────────
+        $miPrefijo = null;
+        if ($currentUser->matricula && strlen($currentUser->matricula) >= 4) {
+            $miPrefijo = substr($currentUser->matricula, 2, 2);
+        }
+
+        // Si no se puede obtener el prefijo, hacer fallback a la lógica antigua
+        if (!$miPrefijo) {
+            // Mapa inverso: Ing/Lic código → TSU código
+            $mapeoInverso = array_flip($mapeoCarreras);
+
+            $miCarrera = DB::table('carreras')->where('id', $currentUser->carrera_id)->first();
+            $miCodigo = $miCarrera ? $miCarrera->codigo : null;
+
+            if ($miCodigo && isset($mapeoCarreras[$miCodigo])) {
+                $codigoTsu = $miCodigo;
+                $codigoSuperior = $mapeoCarreras[$miCodigo];
+            } elseif ($miCodigo && isset($mapeoInverso[$miCodigo])) {
+                $codigoTsu = $mapeoInverso[$miCodigo];
+                $codigoSuperior = $miCodigo;
+            } else {
+                $codigoTsu = $miCodigo;
+                $codigoSuperior = null;
+            }
+
+            $codigosGrupo = array_filter([$codigoTsu, $codigoSuperior]);
+            $carreraIdsGrupo = DB::table('carreras')->whereIn('codigo', $codigosGrupo)->pluck('id')->toArray();
+            if (empty($carreraIdsGrupo)) {
+                $carreraIdsGrupo = [$currentUser->carrera_id];
+            }
+        }
+
+        // ─── IDs a excluir (yo mismo + usuarios que ya sigo) ────────────────
         $followingIds = DB::table('followers')
             ->where('follower_id', $currentUser->id)
             ->where('status', 'accepted')
@@ -386,40 +435,57 @@ class FollowerController extends Controller
 
         $excludeIds = array_merge([$currentUser->id], $followingIds);
 
-        // SUGERENCIAS ULTRA ESTRICTAS
-        $suggestions = User::query()
+        // ─── Construir query según filtro ────────────────────────────────────
+        $query = User::query()
             ->whereNotIn('id', $excludeIds)
-            ->where('rol_id', 4) // SOLO ESTUDIANTES
+            ->where('rol_id', 4)
             ->where('estado', 'activo')
             ->whereNotNull('carrera_id')
-            ->where('carrera_id', $currentUser->carrera_id)
             ->with(['carrera', 'profile'])
             ->inRandomOrder()
-            ->limit($limit)
-            ->get();
+            ->limit($limit);
 
-        // Double-check
-        $suggestions = $suggestions->filter(function($user) {
-            return $user->rol_id === 4;
-        });
+        if ($filter === 'otras') {
+            if ($miPrefijo) {
+                // Otras carreras: usuarios con prefijo distinto, excluyendo nulos o inválidos
+                $query->whereRaw("SUBSTRING(matricula, 3, 2) != ?", [$miPrefijo])
+                      ->whereRaw("LENGTH(matricula) >= 4");
+            } else {
+                $query->whereNotIn('carrera_id', $carreraIdsGrupo ?? []);
+            }
+            $connectionLabel = 'Otra carrera';
+        } else {
+            if ($miPrefijo) {
+                // Mi carrera: usuarios con el mismo prefijo
+                $query->whereRaw("SUBSTRING(matricula, 3, 2) = ?", [$miPrefijo]);
+            } else {
+                $query->whereIn('carrera_id', $carreraIdsGrupo ?? []);
+            }
+            $connectionLabel = 'Misma carrera';
+        }
 
-        $result = $suggestions->map(function($user) {
+        $suggestions = $query->get();
+
+        // Double-check de seguridad
+        $suggestions = $suggestions->filter(fn($u) => $u->rol_id === 4);
+
+        $result = $suggestions->map(function ($user) use ($connectionLabel) {
             return [
-                'id' => $user->id,
-                'nombre' => $user->nombre,
-                'apellidos' => $user->apellidos,
-                'username' => $user->username,
-                'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
-                'carrera' => $user->carrera->nombre ?? 'Sin carrera',
-                'genero' => $user->profile->genero ?? null,
-                'connection' => 'Misma carrera',
-                'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
+                'id'          => $user->id,
+                'nombre'      => $user->nombre,
+                'apellidos'   => $user->apellidos,
+                'username'    => $user->username,
+                'foto'        => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
+                'carrera'     => $user->carrera->nombre ?? 'Sin carrera',
+                'genero'      => $user->profile->genero ?? null,
+                'connection'  => $connectionLabel,
+                'show_name'   => $user->profile ? (bool) $user->profile->show_name : true,
             ];
         })->values();
 
         return response()->json([
             'suggestions' => $result,
-            'total' => $result->count()
+            'total'       => $result->count()
         ], 200);
     }
 

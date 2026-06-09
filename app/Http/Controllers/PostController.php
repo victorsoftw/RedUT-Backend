@@ -53,6 +53,7 @@ class PostController extends Controller
         $commentsCount = DB::table('comments')
             ->select('post_id', DB::raw('COUNT(*) as total'))
             ->whereIn('post_id', $postIds)
+            ->whereNull('deleted_at')
             ->groupBy('post_id')
             ->pluck('total', 'post_id');
             
@@ -60,6 +61,7 @@ class PostController extends Controller
             ->select('comments.post_id', DB::raw('COUNT(*) as total'))
             ->join('comments', 'comment_replies.comment_id', '=', 'comments.id')
             ->whereIn('comments.post_id', $postIds)
+            ->whereNull('comments.deleted_at')
             ->groupBy('comments.post_id')
             ->pluck('total', 'post_id');
         
@@ -392,8 +394,35 @@ class PostController extends Controller
 
     public function removeReaction($id)
     {
-        Reaction::where('post_id', $id)->where('user_id', Auth::id())->delete();
-        return response()->json(['message' => 'Reacción eliminada']);
+        $user = Auth::user();
+        if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
+
+        $reaction = Reaction::where('post_id', $id)->where('user_id', $user->id)->first();
+        if (!$reaction) {
+            return response()->json(['message' => 'Reacción no encontrada'], 404);
+        }
+
+        $reaction->delete();
+
+        // Obtener estadísticas actualizadas
+        $reactionStats = DB::table('reactions')
+            ->select('emoji', DB::raw('COUNT(*) as count'))
+            ->where('post_id', $id)
+            ->groupBy('emoji')
+            ->get();
+        
+        $reactions = [];
+        $reactionsTotal = 0;
+        foreach ($reactionStats as $stat) {
+            $reactions[$stat->emoji] = $stat->count;
+            $reactionsTotal += $stat->count;
+        }
+
+        return response()->json([
+            'message' => 'Reacción eliminada',
+            'reactions' => $reactions,
+            'reactions_total' => $reactionsTotal
+        ]);
     }
 
      public function getUserPosts($userId)
@@ -472,7 +501,7 @@ class PostController extends Controller
                 
                 'likes_count' => $post->likes()->count(),
                 'is_liked' => $post->likes()->where('user_id', $currentUser->id)->exists(),
-                'comments_count' => $post->comments()->count(),
+                'comments_count' => $post->comments()->count() + \DB::table('comment_replies')->join('comments', 'comment_replies.comment_id', '=', 'comments.id')->where('comments.post_id', $post->id)->whereNull('comments.deleted_at')->count(),
                 
                 // Reacciones con estructura correcta
                 'reactions' => $reactionsByEmoji->toArray(),

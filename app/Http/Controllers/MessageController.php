@@ -40,6 +40,9 @@ class MessageController extends Controller
             })
             ->whereNotIn('user1_id', $blockedIds)
             ->whereNotIn('user2_id', $blockedIds)
+            ->where(function($q) use ($user) {
+                $q->whereJsonDoesntContain('deleted_by', $user->id)->orWhereNull('deleted_by');
+            })
             ->with(['user1' => function($q){
                 $q->select('id','nombre','apellidos','username','foto','fecha_graduacion_esperada');
             }, 'user2' => function($q){
@@ -122,6 +125,14 @@ class MessageController extends Controller
             if ($pendingReq) {
                 $activeConversations[count($activeConversations) - 1]['is_my_pending_request'] = true;
                 $activeConversations[count($activeConversations) - 1]['sent_messages_count'] = $pendingReq->messages_count;
+            } else {
+                $receivedReq = \App\Models\MessageRequest::where('sender_id', $otherUser->id)
+                    ->where('receiver_id', $user->id)
+                    ->where('status', 'pending')
+                    ->first();
+                if ($receivedReq) {
+                    $activeConversations[count($activeConversations) - 1]['is_request'] = true;
+                }
             }
         } // <--- CIERRA EL FOREACH AQUI!
 
@@ -159,6 +170,14 @@ class MessageController extends Controller
                 $msg->deleted_by = $deletedBy;
                 $msg->save();
             }
+        }
+
+        // Marcar la conversación como eliminada localmente para este usuario
+        $convDeletedBy = is_string($conversation->deleted_by) ? json_decode($conversation->deleted_by, true) : (is_array($conversation->deleted_by) ? $conversation->deleted_by : []);
+        if (!in_array($user->id, $convDeletedBy)) {
+            $convDeletedBy[] = $user->id;
+            $conversation->deleted_by = $convDeletedBy;
+            $conversation->save();
         }
 
         return response()->json(['message' => 'Conversación eliminada de tu bandeja']);
@@ -508,7 +527,10 @@ class MessageController extends Controller
             }
         }
 
-        $conversation->update(['last_message_at' => now()]);
+        $conversation->update([
+            'last_message_at' => now(),
+            'deleted_by' => null // Restaurar visibilidad para ambos
+        ]);
 
         // RF-079: Notificación de nuevo mensaje (si no es una solicitud recién creada)
         $isNewRequest = isset($msgReq) && $msgReq->status === 'pending' && $msgReq->messages_count === 1;

@@ -10,6 +10,7 @@ class Conversation extends Model
         'user1_id',
         'user2_id',
         'last_message_at',
+        'deleted_by',
     ];
 
     protected $casts = [

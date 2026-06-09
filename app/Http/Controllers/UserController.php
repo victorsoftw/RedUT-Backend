@@ -247,6 +247,7 @@ public function posts($userId)
     $commentsCount = DB::table('comments')
         ->select('post_id', DB::raw('COUNT(*) as total'))
         ->whereIn('post_id', $postIds)
+        ->whereNull('deleted_at')
         ->groupBy('post_id')
         ->pluck('total', 'post_id');
         
@@ -254,6 +255,7 @@ public function posts($userId)
         ->select('comments.post_id', DB::raw('COUNT(*) as total'))
         ->join('comments', 'comment_replies.comment_id', '=', 'comments.id')
         ->whereIn('comments.post_id', $postIds)
+        ->whereNull('comments.deleted_at')
         ->groupBy('comments.post_id')
         ->pluck('total', 'post_id');
     

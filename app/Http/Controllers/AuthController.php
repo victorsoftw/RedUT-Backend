@@ -8,6 +8,7 @@ use App\Models\FailedLoginAttempt;
 use App\Models\BlockedIp;
 use App\Services\UserRegistrationService;
 use App\Mail\WelcomeMail;
+use App\Mail\DeleteAccountCodeMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -645,7 +646,15 @@ class AuthController extends Controller
     /** Desactivar cuenta temporalmente */
     public function deactivateAccount(Request $request)
     {
+        $request->validate([
+            'password' => 'required|string',
+        ]);
+
         $user = $request->user();
+
+        if (!Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Contraseña incorrecta.'], 403);
+        }
 
         if ($user->estado === 'inactivo') {
             return response()->json(['message' => 'La cuenta ya está desactivada.'], 400);
@@ -699,10 +708,56 @@ class AuthController extends Controller
         ]);
     }
 
-    /** Eliminar cuenta permanentemente */
+    /** Paso 1: Solicitar eliminación de cuenta (Genera código 2FA) */
+    public function requestAccountDeletion(Request $request)
+    {
+        $request->validate([
+            'password' => 'required|string',
+        ]);
+
+        $user = $request->user();
+
+        if (!Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Contraseña incorrecta.'], 403);
+        }
+
+        // Generar código de 6 dígitos aleatorio
+        $code = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        // Guardar en caché por 15 minutos usando el ID del usuario
+        Cache::put('delete_account_' . $user->id, $code, now()->addMinutes(15));
+
+        // Enviar correo
+        try {
+            Mail::to($user->email)->send(new DeleteAccountCodeMail($user, $code));
+        } catch (\Exception $e) {
+            Log::error('Error al enviar código de eliminación de cuenta', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage()
+            ]);
+            return response()->json(['message' => 'Error al enviar el correo. Por favor intenta más tarde.'], 500);
+        }
+
+        return response()->json(['message' => 'Se ha enviado un código de verificación a tu correo institucional.']);
+    }
+
+    /** Paso 2: Confirmar eliminación permanente con código 2FA */
     public function deleteAccount(Request $request)
     {
+        $request->validate([
+            'code' => 'required|string|size:6',
+        ]);
+
         $user = $request->user();
+        $cacheKey = 'delete_account_' . $user->id;
+        $cachedCode = Cache::get($cacheKey);
+
+        if (!$cachedCode || $cachedCode !== $request->code) {
+            return response()->json(['message' => 'El código de verificación es incorrecto o ha expirado.'], 403);
+        }
+
+        // Código correcto, proceder a borrar
+        Cache::forget($cacheKey);
 
         $user->tokens()->delete();
         $user->delete(); // Soft delete
