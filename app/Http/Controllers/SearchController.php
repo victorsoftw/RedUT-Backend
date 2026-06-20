@@ -24,8 +24,11 @@ class SearchController extends Controller
             return response()->json(['users' => []], 200);
         }
 
+        $blockedIds = Auth::user()->getBlockedUserIds();
+
         $users = User::where('rol_id', 4)
-            ->where('estado', 'activo');
+            ->where('estado', 'activo')
+            ->whereNotIn('id', $blockedIds);
 
         // RF-094: Buscar por username
         if ($searchBy === 'username') {
@@ -83,7 +86,10 @@ class SearchController extends Controller
             return response()->json(['posts' => []], 200);
         }
 
+        $blockedIds = Auth::user()->getBlockedUserIds();
+
         $posts = Post::where('texto', 'LIKE', "%{$query}%")
+            ->whereNotIn('user_id', $blockedIds)
             ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'images', 'reactions', 'comments'])
             ->orderBy('created_at', 'desc')
             ->limit(20)
@@ -118,7 +124,10 @@ class SearchController extends Controller
             return response()->json(['posts' => []], 200);
         }
 
+        $blockedIds = Auth::user()->getBlockedUserIds();
+
         $posts = $hashtagModel->posts()
+            ->whereNotIn('user_id', $blockedIds)
             ->with(['user:id,nombre,username,foto', 'images', 'reactions', 'comments'])
             ->orderBy('created_at', 'desc')
             ->limit(50)

@@ -99,7 +99,9 @@ class MarketplaceController extends Controller
     public function show($id)
     {
         $userId = Auth::id();
+        $blockedIds = Auth::user()->getBlockedUserIds();
         $product = MarketplaceProduct::with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category', 'questions.user', 'reviews.user'])
+            ->whereNotIn('user_id', $blockedIds)
             ->findOrFail($id);
 
         // Si no es el autor registrar vista (prevenir spam básico)

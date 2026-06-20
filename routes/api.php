@@ -427,19 +427,32 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('events', [App\Http\Controllers\CoordinatorEventController::class, 'index']);
     Route::post('events/{id}/increment-view', [App\Http\Controllers\CoordinatorEventController::class, 'incrementView']);
     Route::post('events/{id}/react', [App\Http\Controllers\CoordinatorEventController::class, 'react']);
+    // Rutas para eventos
     Route::get('events/{id}/comments', [App\Http\Controllers\CoordinatorEventController::class, 'getComments']);
     Route::post('events/{id}/comments', [App\Http\Controllers\CoordinatorEventController::class, 'addComment']);
+    Route::delete('events/{id}/comments/{commentId}', [App\Http\Controllers\CoordinatorEventController::class, 'deleteComment']);
+    Route::post('events/{id}/comments/{commentId}/like', [App\Http\Controllers\CoordinatorEventController::class, 'likeComment']);
+    Route::get('events/{id}/reactions', [App\Http\Controllers\CoordinatorEventController::class, 'getReactions']);
     Route::post('events/{id}/attend', [App\Http\Controllers\CoordinatorEventController::class, 'attend']);
 
+    // Rutas para noticias
     Route::get('news', [App\Http\Controllers\CoordinatorNewsController::class, 'index']);
     Route::post('news/{id}/increment-view', [App\Http\Controllers\CoordinatorNewsController::class, 'incrementView']);
     Route::post('news/{id}/react', [App\Http\Controllers\CoordinatorNewsController::class, 'react']);
     Route::get('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'getComments']);
     Route::post('news/{id}/comments', [App\Http\Controllers\CoordinatorNewsController::class, 'addComment']);
+    Route::delete('news/{id}/comments/{commentId}', [App\Http\Controllers\CoordinatorNewsController::class, 'deleteComment']);
+    Route::post('news/{id}/comments/{commentId}/like', [App\Http\Controllers\CoordinatorNewsController::class, 'likeComment']);
+    Route::get('news/{id}/reactions', [App\Http\Controllers\CoordinatorNewsController::class, 'getReactions']);
 
     // Public replies for events and news
     Route::post('events/{id}/comments/{commentId}/replies', [App\Http\Controllers\CoordinatorEventController::class, 'replyComment']);
+    Route::delete('events/{id}/comments/{commentId}/replies/{replyId}', [App\Http\Controllers\CoordinatorEventController::class, 'deleteReply']);
+    Route::post('events/comments/replies/{replyId}/like', [App\Http\Controllers\CoordinatorEventController::class, 'likeReply']);
+
     Route::post('news/{id}/comments/{commentId}/replies', [App\Http\Controllers\CoordinatorNewsController::class, 'replyComment']);
+    Route::delete('news/{id}/comments/{commentId}/replies/{replyId}', [App\Http\Controllers\CoordinatorNewsController::class, 'deleteReply']);
+    Route::post('news/comments/replies/{replyId}/like', [App\Http\Controllers\CoordinatorNewsController::class, 'likeReply']);
 });
 
 

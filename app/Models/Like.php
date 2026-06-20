@@ -11,6 +11,10 @@ class Like extends Model
         'post_id',   
         'comment_id',
         'reply_id',
+        'event_comment_id',
+        'event_reply_id',
+        'news_comment_id',
+        'news_reply_id',
     ];
 
     /**

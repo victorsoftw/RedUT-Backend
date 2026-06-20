@@ -17,6 +17,10 @@ return new class extends Migration
             $table->foreignId('post_id')->nullable()->constrained('posts')->cascadeOnDelete();
             $table->foreignId('comment_id')->nullable()->constrained('comments')->cascadeOnDelete();
             $table->foreignId('reply_id')->nullable()->constrained('comment_replies')->cascadeOnDelete();
+            $table->unsignedBigInteger('news_comment_id')->nullable();
+            $table->unsignedBigInteger('news_reply_id')->nullable();
+            $table->unsignedBigInteger('event_comment_id')->nullable();
+            $table->unsignedBigInteger('event_reply_id')->nullable();
             $table->timestamps();
         });
     }

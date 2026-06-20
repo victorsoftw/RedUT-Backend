@@ -86,8 +86,11 @@ class UserController extends Controller
             ->pluck('followed_id')
             ->toArray();
         
-        // IDs a excluir: tu ID + los que sigues
-        $excludeIds = array_merge([$currentUser->id], $followingIds);
+        // Obtener IDs de usuarios bloqueados mutuamente
+        $blockedIds = $currentUser->getBlockedUserIds();
+        
+        // IDs a excluir: tu ID + los que sigues + los bloqueados
+        $excludeIds = array_unique(array_merge([$currentUser->id], $followingIds, $blockedIds));
         
         // QUERY CON FILTROS
         $query = User::query()

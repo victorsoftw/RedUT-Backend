@@ -38,8 +38,6 @@ class MessageController extends Controller
                 $q->where('user1_id', $user->id)
                   ->orWhere('user2_id', $user->id);
             })
-            ->whereNotIn('user1_id', $blockedIds)
-            ->whereNotIn('user2_id', $blockedIds)
             ->where(function($q) use ($user) {
                 $q->whereJsonDoesntContain('deleted_by', $user->id)->orWhereNull('deleted_by');
             })
@@ -103,6 +101,7 @@ class MessageController extends Controller
                     'username' => $otherUser->username,
                     'foto' => $otherUser->foto ? $baseUrl . '/media/file?path=' . $otherUser->foto : null,
                 ],
+                'is_blocked' => in_array($otherUser->id, $blockedIds),
                 'last_message' => ($lastMsg && $isLastMessageVisible) ? [
                     'contenido' => $lastMsg->contenido,
                     'tiene_multimedia' => $lastMsg->tiene_multimedia,
@@ -193,9 +192,12 @@ class MessageController extends Controller
         $user = Auth::user();
         $search = $request->input('search', '');
 
+        $blockedIds = $user->getBlockedUserIds();
+
         $users = User::where('rol_id', 4)
             ->where('estado', 'activo')
             ->where('id', '!=', $user->id)
+            ->whereNotIn('id', $blockedIds)
             ->where(function($q) use ($search) {
                 $q->where('nombre', 'LIKE', "%{$search}%")
                   ->orWhere('apellidos', 'LIKE', "%{$search}%")

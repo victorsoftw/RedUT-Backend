@@ -53,6 +53,7 @@ class PostController extends Controller
         $commentsCount = DB::table('comments')
             ->select('post_id', DB::raw('COUNT(*) as total'))
             ->whereIn('post_id', $postIds)
+            ->whereNotIn('user_id', $blockedIds)
             ->whereNull('deleted_at')
             ->groupBy('post_id')
             ->pluck('total', 'post_id');
@@ -61,6 +62,7 @@ class PostController extends Controller
             ->select('comments.post_id', DB::raw('COUNT(*) as total'))
             ->join('comments', 'comment_replies.comment_id', '=', 'comments.id')
             ->whereIn('comments.post_id', $postIds)
+            ->whereNotIn('comment_replies.user_id', $blockedIds)
             ->whereNull('comments.deleted_at')
             ->groupBy('comments.post_id')
             ->pluck('total', 'post_id');
@@ -135,10 +137,14 @@ class PostController extends Controller
         $userLiked = Like::where('user_id', $user->id)->where('post_id', $post->id)->exists();
         $userReaction = Reaction::where('user_id', $user->id)->where('post_id', $post->id)->first();
 
-        $commentsCount = DB::table('comments')->where('post_id', $post->id)->count();
+        $commentsCount = DB::table('comments')
+            ->where('post_id', $post->id)
+            ->whereNotIn('user_id', $blockedIds)
+            ->count();
         $repliesCount = DB::table('comment_replies')
             ->join('comments', 'comment_replies.comment_id', '=', 'comments.id')
             ->where('comments.post_id', $post->id)
+            ->whereNotIn('comment_replies.user_id', $blockedIds)
             ->count();
 
         $reactionStats = DB::table('reactions')
@@ -341,7 +347,7 @@ class PostController extends Controller
     $user = Auth::user();
     if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
-    $request->validate(['emoji' => 'required|string|in:👍,❤️,😂,😮,😢,😡']);
+    $request->validate(['emoji' => 'required|string|in:👍,👎,❤️,😂,😮,😢,😡']);
 
     Log::info('🎭 React', ['user' => $user->id, 'post' => $id, 'emoji' => $request->emoji]);
     

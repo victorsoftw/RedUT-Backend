@@ -426,14 +426,16 @@ class FollowerController extends Controller
             }
         }
 
-        // ─── IDs a excluir (yo mismo + usuarios que ya sigo) ────────────────
+        // ─── IDs a excluir (yo mismo + usuarios que ya sigo + bloqueados) ────────────────
         $followingIds = DB::table('followers')
             ->where('follower_id', $currentUser->id)
             ->where('status', 'accepted')
             ->pluck('followed_id')
             ->toArray();
 
-        $excludeIds = array_merge([$currentUser->id], $followingIds);
+        $blockedIds = $currentUser->getBlockedUserIds();
+
+        $excludeIds = array_unique(array_merge([$currentUser->id], $followingIds, $blockedIds));
 
         // ─── Construir query según filtro ────────────────────────────────────
         $query = User::query()
