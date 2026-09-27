@@ -34,7 +34,7 @@ class AuthController extends Controller
         $request->validate([
             'nombre'            => 'required|string|max:255',
             'email'             => 'required|email',
-            'password'          => 'required|min:6|confirmed',
+            'password'          => 'required|min:8|confirmed',
         ]);
 
         $email = strtolower(trim($request->email));
@@ -561,7 +561,7 @@ class AuthController extends Controller
         $request->validate([
             'email'    => 'required|email',
             'token'    => 'required|string',
-            'password' => 'required|min:6|confirmed',
+            'password' => 'required|min:8|confirmed',
         ]);
 
         $user = User::where('email', $request->email)->first();
@@ -598,7 +598,7 @@ class AuthController extends Controller
     {
         $request->validate([
             'current_password' => 'required',
-            'new_password'     => 'required|min:6|confirmed',
+            'new_password'     => 'required|min:8|confirmed',
         ]);
 
         $user = $request->user();
