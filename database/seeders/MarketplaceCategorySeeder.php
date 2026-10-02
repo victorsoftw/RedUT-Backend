@@ -19,8 +19,6 @@ class MarketplaceCategorySeeder extends Seeder
             ['nombre' => 'Electrónica y Software'],
             ['nombre' => 'Ropa y Calzado'],
             ['nombre' => 'Servicios Generales'],
-            ['nombre' => 'Transporte / Taxis Estudiantiles'],
-            ['nombre' => 'Hospedaje / Foráneos'],
             ['nombre' => 'Manualidades y Artesanías'],
             ['nombre' => 'Otros'],
         ];

@@ -11,6 +11,11 @@ class MarketplaceCategory extends Model
     protected $fillable = [
         'nombre',
         'icono',
+        'restringida',
+    ];
+
+    protected $casts = [
+        'restringida' => 'boolean',
     ];
 
     /**

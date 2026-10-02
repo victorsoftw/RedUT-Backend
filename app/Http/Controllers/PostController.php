@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Services\ContentFilterService;
 use App\Models\PostImage;
 use App\Models\Like;
 use App\Models\Reaction;
@@ -206,6 +207,14 @@ class PostController extends Controller
             'imagenes' => 'nullable|array|max:4',
             'imagenes.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:10240',
         ]);
+
+        // C1: Filtro de contenido inapropiado
+        if (!empty($request->texto) && ContentFilterService::containsInappropriateContent($request->texto)) {
+            return response()->json([
+                'message' => 'Tu publicación contiene lenguaje inapropiado. Por favor revisa el contenido y vuelve a intentarlo.',
+                'errors' => ['texto' => ['El contenido no cumple con las normas de la comunidad.']]
+            ], 422);
+        }
 
         if (empty($request->texto) && !$request->hasFile('imagenes')) {
             return response()->json([

@@ -51,6 +51,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'direccion_academica_id',
         'carrera_id',
         'rol_id',
+        'tipo_admin',
 
         // Foto y estado
         'foto',

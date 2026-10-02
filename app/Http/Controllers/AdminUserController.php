@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Gate;
 
 class AdminUserController extends Controller
 {
@@ -434,6 +435,14 @@ class AdminUserController extends Controller
      */
     public function forceDelete(Request $request, $id)
     {
+        // C4: Solo admins RedUT y superadmins pueden eliminar permanentemente
+        if (Gate::denies('delete-user-permanent')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tu tipo de cuenta no tiene permiso para eliminar usuarios permanentemente.'
+            ], 403);
+        }
+
         try {
             $user = User::withTrashed()->findOrFail($id);
             

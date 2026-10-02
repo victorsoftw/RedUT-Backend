@@ -83,7 +83,8 @@ Route::middleware('auth:sanctum')->group(function () {
             'matricula' => $user->matricula,
             'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
             'genero' => $user->profile->genero ?? null,
-            'rol_id' => $user->rol_id, //  AGREGADO
+            'rol_id' => $user->rol_id,
+            'tipo_admin' => $user->tipo_admin,
             'estado' => $user->estado,
             'carrera_id' => $user->carrera_id,
             'carrera' => $user->carrera?->nombre ?? 'Sin carrera',
@@ -297,8 +298,12 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 
     // Modulo 1: Autenticación y Acceso (Las rutas de login/password están en AuthController y son públicas/generales)
     
+    // ─── MÓDULOS BLOQUEADOS PARA PERSONAL UNIVERSITARIO ───────────────────────
+    // El middleware 'block.universidad' rechaza con 403 a usuarios con
+    // tipo_admin = 'universidad'. Solo pueden acceder admins RedUT y superadmins.
+
     // Modulo 2: Moderación de Publicaciones
-    Route::prefix('posts')->group(function () {
+    Route::middleware('block.universidad')->prefix('posts')->group(function () {
         Route::get('/', [\App\Http\Controllers\AdminPostController::class, 'index']);
         Route::get('/{id}', [\App\Http\Controllers\AdminPostController::class, 'show']);
         Route::post('/{id}/hide', [\App\Http\Controllers\AdminPostController::class, 'hide']);
@@ -307,7 +312,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Modulo 3: Moderación de Comentarios
-    Route::prefix('comments')->group(function () {
+    Route::middleware('block.universidad')->prefix('comments')->group(function () {
         Route::get('/', [\App\Http\Controllers\AdminCommentController::class, 'index']);
         Route::get('/{id}', [\App\Http\Controllers\AdminCommentController::class, 'show']);
         Route::post('/{id}/restore', [\App\Http\Controllers\AdminCommentController::class, 'restore']);
@@ -315,7 +320,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Modulo 4: Moderación de Chat Global
-    Route::prefix('global-chat')->group(function () {
+    Route::middleware('block.universidad')->prefix('global-chat')->group(function () {
         Route::get('/', [\App\Http\Controllers\AdminGlobalChatController::class, 'index']);
         Route::get('/{id}', [\App\Http\Controllers\AdminGlobalChatController::class, 'show']);
         Route::post('/{id}/restore', [\App\Http\Controllers\AdminGlobalChatController::class, 'restore']);
@@ -323,7 +328,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Modulo 5: Moderación de Marketplace
-    Route::prefix('marketplace')->group(function () {
+    Route::middleware('block.universidad')->prefix('marketplace')->group(function () {
         Route::get('/', [\App\Http\Controllers\AdminMarketplaceController::class, 'index']);
         Route::get('/{id}', [\App\Http\Controllers\AdminMarketplaceController::class, 'show']);
         Route::post('/{id}/restore', [\App\Http\Controllers\AdminMarketplaceController::class, 'restore']);
@@ -368,7 +373,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     });
 
     // Modulo 10: Log de Actividad
-    Route::prefix('logs')->group(function () {
+    Route::middleware('block.universidad')->prefix('logs')->group(function () {
         Route::get('/activity', [AdminController::class, 'systemActivity']);
         Route::get('/security', [AdminController::class, 'securityLogs']);
     });
@@ -420,6 +425,16 @@ Route::middleware(['auth:sanctum', 'role:3'])->prefix('coordinator')->group(func
         Route::post('/change-password', [App\Http\Controllers\CoordinatorProfileController::class, 'changePassword']);
         Route::get('/notifications', [App\Http\Controllers\CoordinatorProfileController::class, 'notifications']);
     });
+
+    // Módulo: Mercado UT (CRUD de productos institucionales)
+    Route::prefix('mercado-ut')->group(function () {
+        Route::get('/',                                     [App\Http\Controllers\CoordinatorUTMarketController::class, 'index']);
+        Route::post('/',                                    [App\Http\Controllers\CoordinatorUTMarketController::class, 'store']);
+        Route::post('/{id}',                               [App\Http\Controllers\CoordinatorUTMarketController::class, 'update']);
+        Route::delete('/{id}',                             [App\Http\Controllers\CoordinatorUTMarketController::class, 'destroy']);
+        Route::get('/{id}/preguntas',                      [App\Http\Controllers\CoordinatorUTMarketController::class, 'getQuestions']);
+        Route::post('/{id}/preguntas/{qId}/responder',     [App\Http\Controllers\CoordinatorUTMarketController::class, 'answerQuestion']);
+    });
 });
 
 // Rutas Públicas (para Estudiantes/Todos)
@@ -453,6 +468,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('news/{id}/comments/{commentId}/replies', [App\Http\Controllers\CoordinatorNewsController::class, 'replyComment']);
     Route::delete('news/{id}/comments/{commentId}/replies/{replyId}', [App\Http\Controllers\CoordinatorNewsController::class, 'deleteReply']);
     Route::post('news/comments/replies/{replyId}/like', [App\Http\Controllers\CoordinatorNewsController::class, 'likeReply']);
+
+    // Mercado UT — rutas para estudiantes (sólo lectura + preguntar)
+    Route::get('mercado-ut/categorias',       [App\Http\Controllers\CoordinatorUTMarketController::class, 'getCategories']);
+    Route::get('mercado-ut',                  [App\Http\Controllers\CoordinatorUTMarketController::class, 'publicIndex']);
+    Route::get('mercado-ut/{id}',             [App\Http\Controllers\CoordinatorUTMarketController::class, 'publicShow']);
+    Route::post('mercado-ut/{id}/preguntar',  [App\Http\Controllers\CoordinatorUTMarketController::class, 'askQuestion']);
 });
 
 
@@ -478,7 +499,7 @@ Route::middleware(['auth:sanctum', 'role:1'])->prefix('superadmin')->group(funct
         Route::get('/all-activity-logs', [\App\Http\Controllers\SuperAdminCoordinatorController::class, 'allActivityLogs']); // RF-316
     });
 
-    // ----------------------------------------------------------
+    // ---------------------------------------------------------- 
     // Módulo 2: Gestión de Administradores (RF-317 a RF-327)
     // ----------------------------------------------------------
     Route::prefix('admins')->group(function () {

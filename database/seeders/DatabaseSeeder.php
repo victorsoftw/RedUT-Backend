@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             ExtracurricularesSeeder::class,
             HobbiesSeeder::class,
             MarketplaceCategorySeeder::class,
+            UtMarketCategorySeeder::class,
         ]);
     }
 }

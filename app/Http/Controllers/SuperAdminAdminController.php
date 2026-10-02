@@ -34,8 +34,13 @@ class SuperAdminAdminController extends Controller
             });
         }
 
-        if ($request->has('estado')) {
+        if ($request->has('estado') && $request->estado) {
             $query->where('estado', $request->estado);
+        }
+
+        // Filtro por tipo_admin (redut / universidad)
+        if ($request->has('tipo_admin') && $request->tipo_admin) {
+            $query->where('tipo_admin', $request->tipo_admin);
         }
 
         $admins = $query->orderBy('created_at', 'desc')->paginate(15);
@@ -49,11 +54,12 @@ class SuperAdminAdminController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nombre'    => 'required|string|max:255',
-            'apellidos' => 'nullable|string|max:255',
-            'email'     => 'required|email|unique:users,email',
-            'username'  => 'sometimes|string|max:255|unique:users,username',
-            'password'  => 'required|string|min:8|confirmed',
+            'nombre'      => 'required|string|max:255',
+            'apellidos'   => 'nullable|string|max:255',
+            'email'       => 'required|email|unique:users,email',
+            'username'    => 'sometimes|string|max:255|unique:users,username',
+            'password'    => 'required|string|min:8|confirmed',
+            'tipo_admin'  => 'nullable|in:redut,universidad',
         ]);
 
         // Generar username si no se proporcionó
@@ -71,6 +77,7 @@ class SuperAdminAdminController extends Controller
         $validated['rol_id']            = 2;  // Admin (fijo, no se puede crear otro superadmin)
         $validated['estado']            = 'activo';
         $validated['email_verified_at'] = now();
+        $validated['tipo_admin']        = $validated['tipo_admin'] ?? 'redut';
 
         // Campos requeridos por el schema de users que no aplican para admins
         $validated['carrera_id']   = 1;          // Valor dummy - admins no tienen carrera real
@@ -109,9 +116,11 @@ class SuperAdminAdminController extends Controller
         $admin = User::where('rol_id', 2)->findOrFail($id);
 
         $validated = $request->validate([
-            'nombre'    => 'sometimes|string|max:255',
-            'apellidos' => 'sometimes|string|max:255',
-            'email'     => 'sometimes|email|unique:users,email,' . $id,
+            'nombre'     => 'sometimes|string|max:255',
+            'apellidos'  => 'sometimes|string|max:255',
+            'email'      => 'sometimes|email|unique:users,email,' . $id,
+            'username'   => 'sometimes|string|max:255|unique:users,username,' . $id,
+            'tipo_admin' => 'sometimes|nullable|in:redut,universidad',
         ]);
 
         $admin->update($validated);

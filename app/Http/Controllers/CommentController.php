@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Comment;
+use App\Services\ContentFilterService;
 use App\Models\CommentReply;
 use App\Models\Like;
 use App\Models\Post;
@@ -114,6 +115,11 @@ class CommentController extends Controller
         }
 
         $request->validate(['contenido' => 'required|string|max:500']);
+
+        // C1: Filtro de contenido inapropiado
+        if (ContentFilterService::containsInappropriateContent($request->contenido)) {
+            return response()->json(['message' => 'Tu comentario contiene lenguaje inapropiado y no puede publicarse.'], 422);
+        }
 
         $comment = Comment::create([
             'post_id' => $postId,
@@ -238,6 +244,11 @@ class CommentController extends Controller
         }
 
         $request->validate(['contenido' => 'required|string|max:500']);
+
+        // C1: Filtro de contenido inapropiado
+        if (ContentFilterService::containsInappropriateContent($request->contenido)) {
+            return response()->json(['message' => 'Tu respuesta contiene lenguaje inapropiado y no puede publicarse.'], 422);
+        }
 
         $reply = CommentReply::create([
             'comment_id' => $commentId,

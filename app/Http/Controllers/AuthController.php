@@ -35,7 +35,7 @@ class AuthController extends Controller
         $request->validate([
             'nombre'            => 'required|string|max:255',
             'email'             => 'required|email',
-            'password'          => 'required|min:6|confirmed',
+            'password'          => 'required|min:8|confirmed',
         ]);
 
         $email = strtolower(trim($request->email));
@@ -795,6 +795,7 @@ class AuthController extends Controller
             'foto'                      => $this->buildFotoUrl($user->foto),
             'genero'                    => $user->profile?->genero ?? null,
             'rol_id'                    => $user->rol_id,
+            'tipo_admin'                => $user->tipo_admin,
             'estado'                    => $user->estado,
 
             // Datos académicos (RF-008)

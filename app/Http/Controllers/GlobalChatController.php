@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GlobalMessage;
+use App\Services\ContentFilterService;
 use App\Models\GlobalMessageReaction;
 use App\Models\GlobalMessageQuota;
 use App\Models\User;
@@ -155,14 +156,10 @@ class GlobalChatController extends Controller
 
         $user = Auth::user();
 
-        // RF-150: Moderación estática pre-envío
+        // C1 RF-150: Moderación de contenido inapropiado
         $contenido = $request->contenido;
-        $palabrasProhibidas = ['spam', 'puto', 'puta', 'pendejo', 'idiota', 'estúpido', 'mierda', 'verga', 'chingar', 'pinche'];
-        
-        foreach ($palabrasProhibidas as $word) {
-            if (stripos($contenido, $word) !== false) {
-                return response()->json(['error' => 'Contenido inapropiado detectado'], 422);
-            }
+        if (ContentFilterService::containsInappropriateContent($contenido)) {
+            return response()->json(['error' => 'Contenido inapropiado detectado. Por favor, cuida el lenguaje en el chat.'], 422);
         }
 
         $message = GlobalMessage::create([
@@ -207,12 +204,9 @@ class GlobalChatController extends Controller
         }
 
         $contenido = $request->contenido;
-        $palabrasProhibidas = ['spam', 'puto', 'puta', 'pendejo', 'idiota', 'estúpido', 'mierda', 'verga', 'chingar', 'pinche'];
-
-        foreach ($palabrasProhibidas as $word) {
-            if (stripos($contenido, $word) !== false) {
-                return response()->json(['error' => 'Contenido inapropiado detectado'], 422);
-            }
+        // C1: Filtro de contenido inapropiado
+        if (ContentFilterService::containsInappropriateContent($contenido)) {
+            return response()->json(['error' => 'Contenido inapropiado detectado. Por favor, cuida el lenguaje en el chat.'], 422);
         }
 
         $message = GlobalMessage::create([

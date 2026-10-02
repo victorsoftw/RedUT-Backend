@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketplaceProduct;
+use App\Models\MarketplaceCategory;
+use App\Services\ContentFilterService;
 use App\Models\MarketplaceProductImage;
 use App\Models\MarketplaceProductView;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +21,7 @@ class MarketplaceController extends Controller
     public function index(Request $request)
     {
         $userId = Auth::id();
-        $blockedIds = Auth::user()->getBlockedUserIds();
+        $blockedIds = User::user()->getBlockedUserIds();
 
         $query = MarketplaceProduct::available()->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category'])
             ->whereNotIn('user_id', $blockedIds);
@@ -99,7 +102,7 @@ class MarketplaceController extends Controller
     public function show($id)
     {
         $userId = Auth::id();
-        $blockedIds = Auth::user()->getBlockedUserIds();
+        $blockedIds = User::user()->getBlockedUserIds();
         $product = MarketplaceProduct::with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category', 'questions.user', 'reviews.user'])
             ->whereNotIn('user_id', $blockedIds)
             ->findOrFail($id);
@@ -197,6 +200,21 @@ class MarketplaceController extends Controller
             'fotos' => 'required|array|min:1|max:4', // RF-120
             'fotos.*' => 'image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
+
+        // C1: Filtro de contenido inapropiado
+        if (ContentFilterService::containsInappropriateContent($request->titulo) ||
+            ContentFilterService::containsInappropriateContent($request->descripcion)) {
+            return response()->json(['message' => 'El título o descripción contienen lenguaje inapropiado.'], 422);
+        }
+
+        // C2-A: Verificar si la categoría está restringida (ej. Alimentos y Bebidas)
+        $category = MarketplaceCategory::find($request->category_id);
+        if ($category && $category->restringida) {
+            return response()->json([
+                'message' => 'La categoría "' . $category->nombre . '" está restringida. Para vender en esta categoría durante eventos universitarios, contacta a un administrador.',
+                'categoria_restringida' => true,
+            ], 403);
+        }
 
         DB::beginTransaction();
 

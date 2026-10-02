@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Listeners\GenerateMatriculaAfterVerification;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Auth\Events\Verified;
 use App\Models\User;
 use App\Observers\UserObserver;
@@ -26,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-   public function boot(): void
+    public function boot(): void
     {
         GlobalMessage::observe(GlobalMessageObserver::class);
 
@@ -39,5 +40,22 @@ class AppServiceProvider extends ServiceProvider
 
         // Registrar listener global para las notificaciones
         Event::listen(UserGeneratedNotification::class, SaveNotificationListener::class);
+
+        // ── C4: Gates de acceso según tipo de administrador ───────────────────
+        // Los superadmins (rol_id=1) siempre pueden.
+        // Los admins universitarios (tipo_admin='universidad') NO pueden eliminar
+        // permanentemente; solo pueden suspender/restaurar.
+        Gate::define('delete-user-permanent', function (User $user): bool {
+            if ($user->rol_id === 1) {
+                return true;          // superadmin: acceso total
+            }
+
+            if ($user->rol_id === 2) {
+                // Admin RedUT puede; admin universitario no puede
+                return $user->tipo_admin !== 'universidad';
+            }
+
+            return false;
+        });
     }
 }
