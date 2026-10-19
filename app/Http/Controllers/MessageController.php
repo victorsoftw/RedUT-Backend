@@ -518,7 +518,7 @@ class MessageController extends Controller
 
         if ($request->hasFile('media')) {
             foreach ($request->file('media') as $file) {
-                $path = $file->store('messages', 'public');
+                $path = $file->store('messages', config('filesystems.media_disk', 'public'));
                 $isImg = in_array($file->getClientOriginalExtension(), ['jpeg','jpg','png','gif','webp']);
                 
                 MessageMedia::create([
@@ -638,7 +638,7 @@ class MessageController extends Controller
             $message->deleted_for_all_at = now();
             // Limpieza fisica de media (opcional dependiendo politicas de retencion)
             foreach($message->media as $m) {
-                Storage::disk('public')->delete($m->file_path);
+                Storage::disk(config('filesystems.media_disk', 'public'))->delete($m->file_path);
             }
             $message->save();
 

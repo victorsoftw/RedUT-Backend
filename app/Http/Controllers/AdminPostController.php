@@ -131,7 +131,7 @@ class AdminPostController extends Controller
             // Eliminar imágenes de storage si es eliminación física
             foreach ($post->images as $img) {
                 if ($img->imagen_url) {
-                    Storage::disk('public')->delete($img->imagen_url);
+                    Storage::disk(config('filesystems.media_disk', 'public'))->delete($img->imagen_url);
                 }
             }
             $post->delete();

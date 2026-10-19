@@ -50,7 +50,7 @@ class PostTestController extends Controller
                         'id' => $img->id,
                         'imagen_url_raw' => $img->imagen_url,
                         'url_generated' => config('app.url') . '/media/file?path=' . $img->imagen_url,
-                        'file_exists' => Storage::disk('public')->exists($img->imagen_url),
+                        'file_exists' => Storage::disk(config('filesystems.media_disk', 'public'))->exists($img->imagen_url),
                     ];
                 }
             }

@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
 
     ->withMiddleware(function (Middleware $middleware) {
+        // Confiar en todos los proxies (Railway, Cloudflare) para detectar HTTPS
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'role'               => \App\Http\Middleware\CheckRole::class,
             'admin'              => \App\Http\Middleware\AdminMiddleware::class,

@@ -50,7 +50,7 @@ class SuperAdminProfileController extends Controller
         ]);
 
         if ($request->hasFile('foto')) {
-            $path             = $request->file('foto')->store('profiles', 'public');
+            $path             = $request->file('foto')->store('profiles', config('filesystems.media_disk', 'public'));
             $validated['foto'] = $path;
         }
 

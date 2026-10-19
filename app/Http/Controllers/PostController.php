@@ -254,7 +254,7 @@ class PostController extends Controller
 
             if ($request->hasFile('imagenes')) {
                 foreach ($request->file('imagenes') as $imagen) {
-                    $path = $imagen->store('posts', 'public');
+                    $path = $imagen->store('posts', config('filesystems.media_disk', 'public'));
                     if ($path) {
                         PostImage::create(['post_id' => $post->id, 'imagen_url' => $path]);
                     }
@@ -309,7 +309,7 @@ class PostController extends Controller
         if ($post->user_id !== Auth::id()) return response()->json(['message' => 'No autorizado'], 403);
         
         foreach ($post->images as $img) {
-            if ($img->imagen_url) Storage::disk('public')->delete($img->imagen_url);
+            if ($img->imagen_url) Storage::disk(config('filesystems.media_disk', 'public'))->delete($img->imagen_url);
         }
         
         $post->delete();

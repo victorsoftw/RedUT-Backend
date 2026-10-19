@@ -84,7 +84,7 @@ class CoordinatorNewsController extends Controller
 
             if ($request->hasFile('imagenes')) {
                 foreach ($request->file('imagenes') as $index => $imagen) {
-                    $path = $imagen->store('news', 'public');
+                    $path = $imagen->store('news', config('filesystems.media_disk', 'public'));
                     if ($index === 0) { $news->update(['imagen_portada' => $path]); }
                     NewsImage::create(['news_id' => $news->id, 'imagen_url' => $path, 'orden' => $index]);
                 }
@@ -92,7 +92,7 @@ class CoordinatorNewsController extends Controller
 
             if ($request->hasFile('adjunto')) {
                 $pdf = $request->file('adjunto');
-                $path = $pdf->store('news/attachments', 'public');
+                $path = $pdf->store('news/attachments', config('filesystems.media_disk', 'public'));
                 NewsAttachment::create([
                     'news_id'        => $news->id,
                     'archivo_url'    => $path,

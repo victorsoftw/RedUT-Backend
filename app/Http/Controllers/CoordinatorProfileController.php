@@ -39,7 +39,7 @@ class CoordinatorProfileController extends Controller
         if ($request->has('apellidos')) $user->apellidos = $request->apellidos;
 
         if ($request->hasFile('foto')) {
-            $path = $request->file('foto')->store('profiles', 'public');
+            $path = $request->file('foto')->store('profiles', config('filesystems.media_disk', 'public'));
             $user->foto = $path;
         }
 

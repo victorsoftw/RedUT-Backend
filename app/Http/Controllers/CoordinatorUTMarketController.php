@@ -83,7 +83,7 @@ class CoordinatorUTMarketController extends Controller
 
             if ($request->hasFile('imagenes')) {
                 foreach ($request->file('imagenes') as $index => $file) {
-                    $path = $file->store('ut_products', 'public');
+                    $path = $file->store('ut_products', config('filesystems.media_disk', config('filesystems.media_disk', 'public')));
                     UtProductImage::create([
                         'product_id' => $product->id,
                         'imagen_url' => $path,
@@ -138,7 +138,7 @@ class CoordinatorUTMarketController extends Controller
                     ->where('product_id', $product->id)
                     ->get();
                 foreach ($toDelete as $img) {
-                    Storage::disk('public')->delete($img->imagen_url);
+                    Storage::disk(config('filesystems.media_disk', 'public'))->delete($img->imagen_url);
                     $img->delete();
                 }
             }
@@ -147,7 +147,7 @@ class CoordinatorUTMarketController extends Controller
             if ($request->hasFile('imagenes')) {
                 $maxOrden = UtProductImage::where('product_id', $product->id)->max('orden') ?? -1;
                 foreach ($request->file('imagenes') as $file) {
-                    $path = $file->store('ut_products', 'public');
+                    $path = $file->store('ut_products', config('filesystems.media_disk', config('filesystems.media_disk', 'public')));
                     UtProductImage::create([
                         'product_id' => $product->id,
                         'imagen_url' => $path,
@@ -173,7 +173,7 @@ class CoordinatorUTMarketController extends Controller
         $product = UtProduct::where('created_by', Auth::id())->findOrFail($id);
 
         foreach ($product->images as $img) {
-            Storage::disk('public')->delete($img->imagen_url);
+            Storage::disk(config('filesystems.media_disk', 'public'))->delete($img->imagen_url);
         }
 
         $product->delete();
@@ -283,8 +283,6 @@ class CoordinatorUTMarketController extends Controller
 
     private function formatProduct(UtProduct $product, bool $publicView = false): array
     {
-        $apiUrl = config('app.url');
-
         $data = [
             'id'          => $product->id,
             'titulo'      => $product->titulo,
@@ -299,7 +297,7 @@ class CoordinatorUTMarketController extends Controller
             'created_at'  => $product->created_at,
             'imagenes'    => $product->images->map(fn($img) => [
                 'id'    => $img->id,
-                'url'   => "{$apiUrl}/storage/{$img->imagen_url}",
+                'url'   => config('app.url') . '/media/file?path=' . $img->imagen_url,
                 'orden' => $img->orden,
             ])->values(),
         ];
@@ -308,8 +306,8 @@ class CoordinatorUTMarketController extends Controller
             $u = $product->createdBy;
             $data['coordinador'] = [
                 'id'     => $u->id,
-                'nombre' => trim("{$u->nombre} {$u->apellido_paterno}"),
-                'foto'   => $u->foto_perfil ? "{$apiUrl}/storage/{$u->foto_perfil}" : null,
+                'nombre' => trim("{$u->nombre} {$u->apellidos}"),
+                'foto'   => $u->foto ? config('app.url') . '/media/file?path=' . $u->foto : null,
             ];
         }
 
@@ -318,7 +316,6 @@ class CoordinatorUTMarketController extends Controller
 
     private function formatQuestion(UtProductQuestion $q): array
     {
-        $apiUrl = config('app.url');
         $u = $q->user;
 
         return [
@@ -329,8 +326,8 @@ class CoordinatorUTMarketController extends Controller
             'created_at'    => $q->created_at,
             'usuario'       => $u ? [
                 'id'     => $u->id,
-                'nombre' => trim("{$u->nombre} {$u->apellido_paterno}"),
-                'foto'   => $u->foto_perfil ? "{$apiUrl}/storage/{$u->foto_perfil}" : null,
+                'nombre' => trim("{$u->nombre} {$u->apellidos}"),
+                'foto'   => $u->foto ? config('app.url') . '/media/file?path=' . $u->foto : null,
             ] : null,
         ];
     }

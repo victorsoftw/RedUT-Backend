@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\UserSanction;
+use App\Models\SanctionAppeal;
 use App\Models\User;
 use App\Events\UserGeneratedNotification;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class AdminSanctionController extends Controller
     public function index(Request $request)
     {
         $perPage = $request->get('per_page', 20);
-        $tipo = $request->get('tipo'); // advertencia, suspension_temporal, suspension_permanente
+        $tipo = $request->get('tipo');
         $activa = $request->get('activa');
         $userId = $request->get('user_id');
 
@@ -63,17 +64,15 @@ class AdminSanctionController extends Controller
 
         DB::beginTransaction();
         try {
-            // 1. Crear registro de sanción
             $sanction = UserSanction::create([
                 'user_id' => $user->id,
                 'sanctioned_by' => $admin->id,
                 'tipo' => 'advertencia',
                 'razon' => $request->razon,
                 'fecha_inicio' => now(),
-                'estado' => 'cumplida' // Las advertencias no tienen duración activa
+                'estado' => 'cumplida'
             ]);
 
-            // 2. Notificar al usuario mediante el sistema de notificaciones
             event(new UserGeneratedNotification(
                 $user->id,
                 'security_alert',
@@ -96,16 +95,16 @@ class AdminSanctionController extends Controller
     }
 
     /**
-     * RF-279: Suspender permanentemente
-     * RF-280: Establecer duración personalizada (suspensión temporal)
+     * RF-280: Suspensión temporal (máximo 30 días).
+     * La suspensión permanente ha sido eliminada — no está permitida en RedUT.
      */
     public function suspend(Request $request)
     {
         $request->validate([
             'user_id' => 'required|exists:users,id',
-            'razon' => 'required|string',
-            'tipo' => 'required|in:suspension_temporal,suspension_permanente',
-            'dias' => 'required_if:tipo,suspension_temporal|integer|min:1'
+            'razon'   => 'required|string',
+            'tipo'    => 'required|in:suspension_temporal',
+            'dias'    => 'required|integer|min:1|max:30',
         ]);
 
         $admin = $request->user();
@@ -124,32 +123,40 @@ class AdminSanctionController extends Controller
                 'revoked_at' => now()
             ]);
 
-            $fechaFin = $request->tipo === 'suspension_temporal' ? now()->addDays($request->dias) : null;
+            $fechaFin = now()->addDays($request->dias);
 
-            // Crear sanción
             $sanction = UserSanction::create([
-                'user_id' => $user->id,
+                'user_id'       => $user->id,
                 'sanctioned_by' => $admin->id,
-                'tipo' => $request->tipo,
-                'razon' => $request->razon,
-                'fecha_inicio' => now(),
-                'fecha_fin' => $fechaFin,
-                'estado' => 'activa'
+                'tipo'          => 'suspension_temporal',
+                'razon'         => $request->razon,
+                'fecha_inicio'  => now(),
+                'fecha_fin'     => $fechaFin,
+                'estado'        => 'activa'
             ]);
 
-            // RF-284, RF-285: Se reflejan en el perfil del usuario a través del estado
             $user->estado = 'suspendido';
             $user->save();
 
-            // Desloguear al usuario revocando tokens
+            // Revocar tokens para desloguear al usuario
             $user->tokens()->delete();
+
+            // Notificar al usuario suspendido
+            event(new UserGeneratedNotification(
+                $user->id,
+                'security_alert',
+                '🚫 Tu cuenta ha sido suspendida temporalmente por ' . $request->dias . ' día(s). Motivo: ' . $request->razon,
+                'sanction',
+                $sanction->id,
+                ['dias' => $request->dias, 'fecha_fin' => $fechaFin->toDateString(), 'issued_by' => $admin->username]
+            ));
 
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Usuario suspendido exitosamente',
-                'data' => $sanction
+                'message' => 'Usuario suspendido temporalmente por ' . $request->dias . ' día(s)',
+                'data'    => $sanction
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -172,7 +179,7 @@ class AdminSanctionController extends Controller
         DB::beginTransaction();
         try {
             UserSanction::where('user_id', $user->id)->where('estado', 'activa')->update([
-                'estado' => 'revocada',
+                'estado'     => 'revocada',
                 'revoked_by' => $admin->id,
                 'revoked_at' => now()
             ]);
@@ -191,8 +198,96 @@ class AdminSanctionController extends Controller
             return response()->json(['success' => false, 'message' => 'Error al reactivar usuario', 'error' => $e->getMessage()], 500);
         }
     }
+
+    /**
+     * GET /api/admin/sanctions/appeals
+     * Administrador lista apelaciones (accesible para admins RedUT y UTC)
+     */
+    public function listAppeals(Request $request)
+    {
+        $status  = $request->get('status', 'pendiente'); // pendiente | aceptada | rechazada | all
+        $perPage = $request->get('per_page', 20);
+
+        $appeals = SanctionAppeal::with([
+            'user:id,nombre,username,foto',
+            'sanction:id,tipo,razon,fecha_fin,user_id',
+            'reviewedBy:id,nombre,username',
+        ])
+        ->when($status !== 'all', fn ($q) => $q->where('status', $status))
+        ->orderBy('created_at', 'desc')
+        ->paginate($perPage);
+
+        return response()->json(['success' => true, 'data' => $appeals]);
+    }
+
+    /**
+     * POST /api/admin/sanctions/appeals/{id}/resolve
+     * Administrador acepta o rechaza una apelación
+     */
+    public function resolveAppeal(Request $request, $id)
+    {
+        $request->validate([
+            'status'        => 'required|in:aceptada,rechazada',
+            'admin_comment' => 'nullable|string|max:500',
+        ]);
+
+        $admin  = $request->user();
+        $appeal = SanctionAppeal::with(['sanction', 'sanction.user'])->findOrFail($id);
+
+        if ($appeal->status !== 'pendiente') {
+            return response()->json(['success' => false, 'message' => 'Esta apelación ya fue resuelta.'], 422);
+        }
+
+        DB::beginTransaction();
+        try {
+            $appeal->update([
+                'status'        => $request->status,
+                'admin_comment' => $request->admin_comment,
+                'reviewed_by'   => $admin->id,
+                'reviewed_at'   => now(),
+            ]);
+
+            $student = $appeal->sanction->user;
+
+            if ($request->status === 'aceptada') {
+                // Reactivar al usuario
+                UserSanction::where('user_id', $student->id)->where('estado', 'activa')->update([
+                    'estado'     => 'revocada',
+                    'revoked_by' => $admin->id,
+                    'revoked_at' => now(),
+                ]);
+                $student->estado = 'activo';
+                $student->save();
+
+                event(new UserGeneratedNotification(
+                    $student->id,
+                    'security_alert',
+                    '✅ Tu apelación fue aceptada. Tu cuenta ha sido reactivada.' . ($request->admin_comment ? ' Nota: ' . $request->admin_comment : ''),
+                    'sanction',
+                    $appeal->sanction_id,
+                    ['admin_comment' => $request->admin_comment, 'reviewed_by' => $admin->username]
+                ));
+            } else {
+                event(new UserGeneratedNotification(
+                    $student->id,
+                    'security_alert',
+                    '❌ Tu apelación fue rechazada.' . ($request->admin_comment ? ' Motivo: ' . $request->admin_comment : ''),
+                    'sanction',
+                    $appeal->sanction_id,
+                    ['admin_comment' => $request->admin_comment, 'reviewed_by' => $admin->username]
+                ));
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Apelación ' . ($request->status === 'aceptada' ? 'aceptada' : 'rechazada') . ' correctamente.',
+                'appeal'  => $appeal->fresh(),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => 'Error al resolver la apelación', 'error' => $e->getMessage()], 500);
+        }
+    }
 }
-
-
-
-

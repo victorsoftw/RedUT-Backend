@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MarketplaceProduct;
 use App\Models\MarketplaceCategory;
+use App\Models\MarketplacePermissionRequest;
 use App\Services\ContentFilterService;
 use App\Models\MarketplaceProductImage;
 use App\Models\MarketplaceProductView;
@@ -21,7 +22,7 @@ class MarketplaceController extends Controller
     public function index(Request $request)
     {
         $userId = Auth::id();
-        $blockedIds = User::user()->getBlockedUserIds();
+        $blockedIds = auth()->user()->getBlockedUserIds();
 
         $query = MarketplaceProduct::available()->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category'])
             ->whereNotIn('user_id', $blockedIds);
@@ -35,7 +36,7 @@ class MarketplaceController extends Controller
         if ($request->has('search') && $request->search != '') {
             $searchTerm = $request->search;
             $words = explode(' ', $searchTerm);
-            
+
             $query->where(function($q) use ($words) {
                 foreach ($words as $word) {
                     $word = trim($word);
@@ -102,7 +103,7 @@ class MarketplaceController extends Controller
     public function show($id)
     {
         $userId = Auth::id();
-        $blockedIds = User::user()->getBlockedUserIds();
+        $blockedIds = auth()->user()->getBlockedUserIds();
         $product = MarketplaceProduct::with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category', 'questions.user', 'reviews.user'])
             ->whereNotIn('user_id', $blockedIds)
             ->findOrFail($id);
@@ -179,6 +180,13 @@ class MarketplaceController extends Controller
 
     /**
      * Crear producto (RF-119 a RF-123)
+     *
+     * Lógica de restricción C2:
+     *  1. Si la categoría NO está restringida → publicar libremente.
+     *  2. Si está restringida:
+     *     a. evento_activo = true  → publicar libremente (evento universitario).
+     *     b. Usuario tiene permiso individual aprobado → publicar.
+     *     c. Ninguna condición → 403 con categoria_restringida:true.
      */
     public function store(Request $request)
     {
@@ -207,13 +215,26 @@ class MarketplaceController extends Controller
             return response()->json(['message' => 'El título o descripción contienen lenguaje inapropiado.'], 422);
         }
 
-        // C2-A: Verificar si la categoría está restringida (ej. Alimentos y Bebidas)
+        // C2: Verificar si la categoría está restringida
         $category = MarketplaceCategory::find($request->category_id);
+        $approvedPermission = null; // Para auto-revocar al publicar (permiso de uso único)
+
         if ($category && $category->restringida) {
-            return response()->json([
-                'message' => 'La categoría "' . $category->nombre . '" está restringida. Para vender en esta categoría durante eventos universitarios, contacta a un administrador.',
-                'categoria_restringida' => true,
-            ], 403);
+            // Condición 1: Evento universitario activo → todos pueden publicar
+            if (!$category->evento_activo) {
+                // Condición 2: Permiso individual aprobado
+                $approvedPermission = MarketplacePermissionRequest::where('user_id', $user->id)
+                    ->where('category_id', $category->id)
+                    ->where('status', 'aprobada')
+                    ->first();
+
+                if (!$approvedPermission) {
+                    return response()->json([
+                        'message'              => 'La categoría "' . $category->nombre . '" está restringida. Puedes solicitar permiso individual o esperar a que se active un evento universitario.',
+                        'categoria_restringida' => true,
+                    ], 403);
+                }
+            }
         }
 
         DB::beginTransaction();
@@ -237,7 +258,7 @@ class MarketplaceController extends Controller
 
             if ($request->hasFile('fotos')) {
                 foreach ($request->file('fotos') as $index => $imagen) {
-                    $path = $imagen->store('marketplace', 'public');
+                    $path = $imagen->store('marketplace', config('filesystems.media_disk', 'public'));
                     MarketplaceProductImage::create([
                         'product_id' => $product->id,
                         'imagen_url' => $path,
@@ -247,6 +268,37 @@ class MarketplaceController extends Controller
             }
 
             DB::commit();
+
+            // C2-B: Auto-revocar permiso de uso único al publicar en categoría restringida
+            if ($approvedPermission) {
+                try {
+                    $approvedPermission->update([
+                        'status'        => 'revocada',
+                        'reviewed_by'   => null,
+                        'reviewed_at'   => now(),
+                        'admin_comment' => 'Permiso utilizado — publicación de uso único completada.',
+                    ]);
+                    DB::table('notifications')->insert([
+                        'user_id'      => $user->id,
+                        'tipo'         => 'marketplace_permission',
+                        'titulo'       => '📦 Permiso utilizado',
+                        'mensaje'      => "Tu permiso para publicar en \"{$category->nombre}\" fue utilizado. Para volver a publicar en esta categoría deberás solicitar un nuevo permiso.",
+                        'leida'        => false,
+                        'related_type' => 'marketplace_permission_request',
+                        'related_id'   => $approvedPermission->id,
+                        'data'         => json_encode([
+                            'tipo'        => 'marketplace_permission',
+                            'status'      => 'revocada',
+                            'category'    => $category->nombre,
+                            'category_id' => $category->id,
+                        ]),
+                        'created_at'   => now(),
+                        'updated_at'   => now(),
+                    ]);
+                } catch (\Exception $eRevoke) {
+                    \Illuminate\Support\Facades\Log::warning('Auto-revoke marketplace permission failed: ' . $eRevoke->getMessage());
+                }
+            }
 
             return response()->json([
                 'message' => 'Publicación creada exitosamente',
@@ -278,7 +330,6 @@ class MarketplaceController extends Controller
             'tipo' => 'sometimes|in:producto,servicio',
             'condicion' => 'nullable|in:nuevo,usado_como_nuevo,usado_bueno,usado_aceptable',
             'ubicacion' => 'nullable|string|max:100',
-            // La actualización de imágenes es más compleja y requeriría endpoints separados o lógica de reemplazo. Asumiremos por ahora actualización de texto.
         ]);
 
         $product->update($request->only([
@@ -299,7 +350,6 @@ class MarketplaceController extends Controller
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
-        // Soft deletes se hará automático por el modelo
         $product->delete();
 
         return response()->json(['message' => 'Publicación eliminada correctamente']);
@@ -340,7 +390,7 @@ class MarketplaceController extends Controller
 
         $formatted = $products->through(function ($p) use ($userId, $baseUrl) {
             $summary = $this->formatProductSummary($p, $userId, $baseUrl);
-            $summary['is_favorited'] = true; // Siempre true en este endpoint
+            $summary['is_favorited'] = true;
             return $summary;
         });
 
@@ -399,7 +449,3 @@ class MarketplaceController extends Controller
         ];
     }
 }
-
-
-
-

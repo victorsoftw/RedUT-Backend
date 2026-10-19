@@ -95,7 +95,7 @@ class CoordinatorEventController extends Controller
 
             if ($request->hasFile('imagenes')) {
                 foreach ($request->file('imagenes') as $index => $imagen) {
-                    $path = $imagen->store('events', 'public');
+                    $path = $imagen->store('events', config('filesystems.media_disk', 'public'));
                     if ($index === 0) { $event->update(['imagen_portada' => $path]); }
                     EventImage::create(['event_id' => $event->id, 'imagen_url' => $path, 'orden' => $index]);
                 }
@@ -103,7 +103,7 @@ class CoordinatorEventController extends Controller
 
             if ($request->hasFile('adjunto')) {
                 $pdf = $request->file('adjunto');
-                $path = $pdf->store('events/attachments', 'public');
+                $path = $pdf->store('events/attachments', config('filesystems.media_disk', 'public'));
                 EventAttachment::create([
                     'event_id'       => $event->id,
                     'archivo_url'    => $path,

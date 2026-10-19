@@ -12,10 +12,12 @@ class MarketplaceCategory extends Model
         'nombre',
         'icono',
         'restringida',
+        'evento_activo',
     ];
 
     protected $casts = [
-        'restringida' => 'boolean',
+        'restringida'   => 'boolean',
+        'evento_activo' => 'boolean',
     ];
 
     /**

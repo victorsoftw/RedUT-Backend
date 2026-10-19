@@ -32,7 +32,7 @@ class UtProduct extends Model
     public function createdBy()
     {
         return $this->belongsTo(User::class, 'created_by')
-            ->select(['id', 'nombre', 'apellido_paterno', 'foto_perfil']);
+            ->select(['id', 'nombre', 'apellidos', 'foto']);
     }
 
     public function images()

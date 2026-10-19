@@ -214,11 +214,11 @@ class UserProfileController extends Controller
 
         // Eliminar foto anterior si existe Y NO es de Google
         if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
-            Storage::disk('public')->delete($user->foto);
+            Storage::disk(config('filesystems.media_disk', 'public'))->delete($user->foto);
         }
 
         // Guardar nueva foto
-        $path = $request->file('foto')->store('fotos_perfil', 'public');
+        $path = $request->file('foto')->store('fotos_perfil', config('filesystems.media_disk', 'public'));
         if (!$path) {
             return response()->json(['message' => 'Error al subir la foto.'], 500);
         }
@@ -242,7 +242,7 @@ class UserProfileController extends Controller
 
         // Solo eliminar si hay foto Y NO es de Google
         if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
-            Storage::disk('public')->delete($user->foto);
+            Storage::disk(config('filesystems.media_disk', 'public'))->delete($user->foto);
             $user->update(['foto' => null]);
 
             return response()->json([
@@ -278,10 +278,10 @@ class UserProfileController extends Controller
 
         // Eliminar foto anterior si existe
         if ($profile->foto_portada) {
-            Storage::disk('public')->delete($profile->foto_portada);
+            Storage::disk(config('filesystems.media_disk', 'public'))->delete($profile->foto_portada);
         }
 
-        $path = $request->file('foto_portada')->store('fotos_portada', 'public');
+        $path = $request->file('foto_portada')->store('fotos_portada', config('filesystems.media_disk', 'public'));
 
         $profile->update(['foto_portada' => $path]);
 

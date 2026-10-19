@@ -249,6 +249,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports', [ReportController::class, 'store']);
     Route::get('/reports/my', [ReportController::class, 'myReports']);
     Route::get('/sanctions/my', [ReportController::class, 'mySanctions']);
+    Route::get('/sanctions/my-appeals', [\App\Http\Controllers\SanctionAppealController::class, 'myAppeals']);
+    Route::post('/sanctions/{sanctionId}/appeal', [\App\Http\Controllers\SanctionAppealController::class, 'store']);
 
 
     // Marketplace
@@ -256,6 +258,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [MarketplaceController::class, 'index']);
         Route::get('/my-products', [MarketplaceController::class, 'myProducts']);
         Route::get('/favorites', [MarketplaceController::class, 'favorites']); // RF-131 — DEBE IR ANTES DE /{id}
+
+        // C2: Categorías con estado de restricción y permisos individuales
+        Route::get('/categories', [\App\Http\Controllers\MarketplacePermissionRequestController::class, 'categories']);
+        Route::get('/permission-requests/my-status', [\App\Http\Controllers\MarketplacePermissionRequestController::class, 'myStatus']);
+        Route::post('/permission-requests', [\App\Http\Controllers\MarketplacePermissionRequestController::class, 'store']);
+
         Route::post('/', [MarketplaceController::class, 'store']);
         Route::get('/{id}', [MarketplaceController::class, 'show']);
         Route::put('/{id}', [MarketplaceController::class, 'update']);
@@ -327,8 +335,18 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::delete('/{id}', [\App\Http\Controllers\AdminGlobalChatController::class, 'destroy']);
     });
 
-    // Modulo 5: Moderación de Marketplace
-    Route::middleware('block.universidad')->prefix('marketplace')->group(function () {
+    // C2: Gestión de permisos y categorías de Marketplace (accesible para UTC + RedUT admins)
+    // DEBE IR ANTES del grupo con /{id} wildcard para evitar conflicto de rutas
+    Route::prefix('marketplace')->group(function () {
+        Route::get('/categorias', [\App\Http\Controllers\AdminMarketplaceController::class, 'categorias']);
+        Route::post('/categorias/{id}/toggle-evento', [\App\Http\Controllers\AdminMarketplaceController::class, 'toggleEvento']);
+        Route::get('/solicitudes', [\App\Http\Controllers\AdminMarketplaceController::class, 'solicitudes']);
+        Route::put('/solicitudes/{id}/resolver', [\App\Http\Controllers\AdminMarketplaceController::class, 'resolverSolicitud']);
+        Route::put('/solicitudes/{id}/revocar', [\App\Http\Controllers\AdminMarketplaceController::class, 'revocarPermiso']);
+    });
+
+    // Modulo 5: Moderación de Marketplace (accesible para admins RedUT y UTC)
+    Route::prefix('marketplace')->group(function () {
         Route::get('/', [\App\Http\Controllers\AdminMarketplaceController::class, 'index']);
         Route::get('/{id}', [\App\Http\Controllers\AdminMarketplaceController::class, 'show']);
         Route::post('/{id}/restore', [\App\Http\Controllers\AdminMarketplaceController::class, 'restore']);
@@ -362,6 +380,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::get('/', [\App\Http\Controllers\AdminSanctionController::class, 'index']);
         Route::post('/warn', [\App\Http\Controllers\AdminSanctionController::class, 'warn']);
         Route::post('/suspend', [\App\Http\Controllers\AdminSanctionController::class, 'suspend']);
+        // Apelaciones — deben ir ANTES del wildcard /{id}/reactivate
+        Route::get('/appeals', [\App\Http\Controllers\AdminSanctionController::class, 'listAppeals']);
+        Route::post('/appeals/{id}/resolve', [\App\Http\Controllers\AdminSanctionController::class, 'resolveAppeal']);
         Route::post('/{id}/reactivate', [\App\Http\Controllers\AdminSanctionController::class, 'reactivate']);
     });
 

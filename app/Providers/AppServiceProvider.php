@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Listeners\GenerateMatriculaAfterVerification;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Auth\Events\Verified;
@@ -29,6 +30,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Forzar HTTPS en producción (detrás de proxies como Railway / Cloudflare)
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         GlobalMessage::observe(GlobalMessageObserver::class);
 
         User::observe(UserObserver::class);

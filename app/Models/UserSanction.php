@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class UserSanction extends Model
 {
@@ -48,6 +49,14 @@ class UserSanction extends Model
     public function revokedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'revoked_by');
+    }
+
+    /**
+     * Apelaciones enviadas para esta sanción
+     */
+    public function appeals(): HasMany
+    {
+        return $this->hasMany(SanctionAppeal::class, 'sanction_id');
     }
 
     /**

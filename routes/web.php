@@ -16,22 +16,24 @@ Route::get('/media/file', function (\Illuminate\Http\Request $request) {
     if (!$path) {
         return response()->json(['error' => 'Path is required'], 400);
     }
-    
+
+    $disk = config('filesystems.media_disk', 'public');
+
+    if ($disk !== 'public') {
+        return redirect(\Illuminate\Support\Facades\Storage::disk($disk)->url($path));
+    }
+
     $fullPath = storage_path('app/public/' . $path);
-    
+
     if (!file_exists($fullPath)) {
         return response()->json([
             'error' => 'File not found',
             'path_requested' => $path,
-            'full_path' => $fullPath
         ], 404);
     }
 
-    $mimeType = mime_content_type($fullPath);
-    if (!$mimeType) {
-        $mimeType = 'application/octet-stream';
-    }
-    
+    $mimeType = mime_content_type($fullPath) ?: 'application/octet-stream';
+
     return response()->file($fullPath, [
         'Content-Type' => $mimeType,
         'Cache-Control' => 'public, max-age=31536000'

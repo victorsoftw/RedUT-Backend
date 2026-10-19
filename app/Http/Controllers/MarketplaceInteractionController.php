@@ -6,6 +6,7 @@ use App\Models\MarketplaceProduct;
 use App\Models\MarketplaceQuestion;
 use App\Models\MarketplaceReview;
 use App\Events\UserGeneratedNotification;
+use App\Services\ContentFilterService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -17,6 +18,13 @@ class MarketplaceInteractionController extends Controller
     public function storeQuestion(Request $request, $productId)
     {
         $request->validate(['pregunta' => 'required|string|max:500']);
+
+        if (ContentFilterService::containsInappropriateContent($request->pregunta)) {
+            return response()->json([
+                'message' => 'Tu pregunta contiene lenguaje inapropiado. Por favor, revísala e inténtalo de nuevo.',
+                'errors'  => ['pregunta' => ['El contenido contiene lenguaje inapropiado.']],
+            ], 422);
+        }
 
         $user = Auth::user();
         $product = MarketplaceProduct::findOrFail($productId);
@@ -53,6 +61,13 @@ class MarketplaceInteractionController extends Controller
     public function answerQuestion(Request $request, $questionId)
     {
         $request->validate(['respuesta' => 'required|string|max:1000']);
+
+        if (ContentFilterService::containsInappropriateContent($request->respuesta)) {
+            return response()->json([
+                'message' => 'Tu respuesta contiene lenguaje inapropiado. Por favor, revísala e inténtalo de nuevo.',
+                'errors'  => ['respuesta' => ['El contenido contiene lenguaje inapropiado.']],
+            ], 422);
+        }
 
         $question = MarketplaceQuestion::with('product')->findOrFail($questionId);
         $user = Auth::user();
@@ -92,6 +107,13 @@ class MarketplaceInteractionController extends Controller
             'calificacion' => 'required|integer|min:1|max:5',
             'comentario' => 'nullable|string|max:500'
         ]);
+
+        if (!empty($request->comentario) && ContentFilterService::containsInappropriateContent($request->comentario)) {
+            return response()->json([
+                'message' => 'Tu reseña contiene lenguaje inapropiado. Por favor, revísala e inténtalo de nuevo.',
+                'errors'  => ['comentario' => ['El contenido contiene lenguaje inapropiado.']],
+            ], 422);
+        }
 
         $user = Auth::user();
         $product = MarketplaceProduct::findOrFail($productId);
@@ -133,7 +155,3 @@ class MarketplaceInteractionController extends Controller
         ], 201);
     }
 }
-
-
-
-
