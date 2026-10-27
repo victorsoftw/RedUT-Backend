@@ -23,8 +23,8 @@ return [
         'http://localhost:5173',           // Vite dev,    
 
         // Producción
-        //'https://redut.com.mx',
-        //'https://www.redut.com.mx',
+        'https://redut.com.mx',
+        'https://www.redut.com.mx',
     ],
 
     'allowed_origins_patterns' => [],

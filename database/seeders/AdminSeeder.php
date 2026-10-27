@@ -65,11 +65,17 @@ class AdminSeeder extends Seeder
             ],
         ];
 
+        // Solo inserta si el usuario no existe: así cada deploy NO vuelve a
+        // sobrescribir la contraseña que el admin haya cambiado en producción.
         foreach ($users as $user) {
-            DB::table('users')->updateOrInsert(
-                ['username' => $user['username']],
-                $user
-            );
+            $exists = DB::table('users')
+                ->where('username', $user['username'])
+                ->orWhere('email', $user['email'])
+                ->exists();
+
+            if (! $exists) {
+                DB::table('users')->insert($user);
+            }
         }
     }
 }
