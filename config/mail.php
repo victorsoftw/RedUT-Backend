@@ -81,7 +81,10 @@ return [
 
         'failover' => [
             'transport' => 'failover',
+            // Resend es el principal; si falla, se intenta por Gmail (smtp);
+            // si ambos fallan, queda registrado en el log.
             'mailers' => [
+                'resend',
                 'smtp',
                 'log',
             ],
