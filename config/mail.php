@@ -65,6 +65,17 @@ return [
             'transport' => 'resend',
         ],
 
+        // Brevo (SMTP relay) — segundo nivel del failover, 300 correos/día en plan gratis
+        'brevo' => [
+            'transport' => 'smtp',
+            'host' => env('BREVO_SMTP_HOST', 'smtp-relay.brevo.com'),
+            'port' => env('BREVO_SMTP_PORT', 587),
+            'username' => env('BREVO_SMTP_USERNAME'),
+            'password' => env('BREVO_SMTP_PASSWORD'),
+            'timeout' => 15,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
@@ -81,10 +92,12 @@ return [
 
         'failover' => [
             'transport' => 'failover',
-            // Resend es el principal; si falla, se intenta por Gmail (smtp);
-            // si ambos fallan, queda registrado en el log.
+            // Cadena gratuita: Resend (100/día) → Brevo (300/día) → Gmail (500/día).
+            // Si uno falla o llega a su límite, se intenta el siguiente;
+            // si todos fallan, el correo queda registrado en el log.
             'mailers' => [
                 'resend',
+                'brevo',
                 'smtp',
                 'log',
             ],
