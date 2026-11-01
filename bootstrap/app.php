@@ -27,19 +27,20 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\UpdateUserOnlineStatus::class,
             \App\Http\Middleware\StudentMaintenanceMiddleware::class,
         ]);
-        
-    })
-    ->withMiddleware(function (Middleware $middleware): void {
-        //
+
+        // No existe una ruta web "login": en la API, un usuario sin sesión recibe 401 en JSON
+        // (el frontend lo detecta y regresa al login) en lugar de intentar una redirección.
+        $middleware->redirectGuestsTo(
+            fn (\Illuminate\Http\Request $request) => $request->is('api/*') ? null : rtrim((string) env('APP_FRONTEND_URL', '/'), '/') . '/login'
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
-            if ($request->is('api/*')) {
-                return response()->json([
-                    'message' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString(),
-                ], 500);
-            }
-        });
+        // La API siempre responde JSON, con el código HTTP correcto que genera Laravel:
+        // 401 (sesión vencida), 403, 404, 422 (validación con "errors"), 429 (límite), etc.
+        // En producción (APP_DEBUG=false) los errores 500 NO exponen mensaje interno ni stack trace;
+        // con APP_DEBUG=true Laravel sí incluye el detalle para depurar en local.
+        $exceptions->shouldRenderJsonWhen(
+            fn (\Illuminate\Http\Request $request, \Throwable $e) => $request->is('api/*') || $request->expectsJson()
+        );
     })->create();
     
