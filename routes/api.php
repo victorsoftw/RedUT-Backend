@@ -31,8 +31,8 @@ use App\Models\User;
 
 
 // Rutas de autenticación
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:email-send');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 
 // Rutas de autenticación con Google (Desactivado temporalmente para forzar registro manual de forma mas segura)
@@ -46,24 +46,24 @@ Route::get('/email/verify-pending/{token}', [AuthController::class, 'verifyPendi
 
     // Ruta para reenviar el correo de verificación a ususarios estudiantes al registrarse
     Route::post('/email/verification-notification-estudiante', [AuthController::class, 'resendVerificationEmailEstudiante'])
-    ->middleware('throttle:6,1') // Limitar a 6 solicitudes por minuto
+    ->middleware('throttle:email-send')
     ->name('verification.send.estudiante');
 
     // Ruta para reenviar el correo con codigo de verificacion cuando se identifica que el admin intenta iniciar sesión
     Route::post('/email/verification-notification-admin', [AuthController::class, 'resendVerificationCodeAdmin'])
-    ->middleware('throttle:6,1') // Limitar a 6 solicitudes por minuto
+    ->middleware('throttle:email-send')
     ->name('verification.send.admin');
 
     // olvide mi contraseña
-    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:email-send');
 
     // resetear mi contraseña
-    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-code');
 
 
    // Ruta para verificar el código de administrador
     Route::post('/login-admin/verify-code', [AuthController::class, 'verifyAdminCode'])
-        ->middleware('throttle:6,1');
+        ->middleware('throttle:auth-code');
 
         
 // Rutas protegidas - requieren autenticación

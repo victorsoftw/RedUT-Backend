@@ -577,7 +577,7 @@ class MessageController extends Controller
             }
             
             $leidoAt = \Carbon\Carbon::parse($message->leido_at);
-            if (now()->diffInMinutes($leidoAt) > 10) {
+            if ($leidoAt->diffInMinutes(now()) > 10) {
                 return response()->json(['message' => 'No puedes editar un mensaje que fue leído hace más de 10 minutos.'], 400);
             }
         }
@@ -630,7 +630,7 @@ class MessageController extends Controller
                 }
                 
                 $leidoAt = \Carbon\Carbon::parse($message->leido_at);
-                if (now()->diffInMinutes($leidoAt) > 10) {
+                if ($leidoAt->diffInMinutes(now()) > 10) {
                     return response()->json(['message' => 'No puedes eliminar este mensaje para todos porque fue leído hace más de 10 minutos.'], 400);
                 }
             }

@@ -181,6 +181,9 @@ class AdminUserController extends Controller
     {
         try {
             $user = User::findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             
             $validated = $request->validate([
                 'nombre' => 'sometimes|string|max:255',
@@ -196,6 +199,15 @@ class AdminUserController extends Controller
                 'matricula' => ['sometimes', 'nullable', 'string', Rule::unique('users')->ignore($user->id)],
             ]);
             
+            if (array_key_exists('rol_id', $validated)
+                && (int) $validated['rol_id'] !== (int) $user->rol_id
+                && (int) $request->user()->rol_id !== 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Solo un superadministrador puede cambiar el rol de una cuenta.',
+                ], 403);
+            }
+
             $user->update($validated);
             
             // Registrar actividad
@@ -229,6 +241,9 @@ class AdminUserController extends Controller
     {
         try {
             $user = User::findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             
             // No permitir eliminar superadmins
             if ($user->rol_id === 1) {
@@ -269,6 +284,9 @@ class AdminUserController extends Controller
     {
         try {
             $user = User::withTrashed()->findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             $user->restore();
             
             // Registrar actividad
@@ -301,6 +319,9 @@ class AdminUserController extends Controller
     {
         try {
             $user = User::findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             
             $request->validate([
                 'password' => 'required|string|min:8|confirmed',
@@ -339,6 +360,9 @@ class AdminUserController extends Controller
     {
         try {
             $user = User::findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             
             $nuevoEstado = $user->estado === 'activo' ? 'inactivo' : 'activo';
             $user->update(['estado' => $nuevoEstado]);
@@ -377,6 +401,9 @@ class AdminUserController extends Controller
     {
         try {
             $user = User::findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             
             $user->update([
                 'email_verified_at' => now()
@@ -445,6 +472,9 @@ class AdminUserController extends Controller
 
         try {
             $user = User::withTrashed()->findOrFail($id);
+            if ($denied = $this->denyIfProtected($request, $user)) {
+                return $denied;
+            }
             
             // No permitir eliminar superadmins
             if ($user->rol_id === 1) {
@@ -478,8 +508,21 @@ class AdminUserController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Las cuentas de administradores y superadministradores solo las puede
+     * gestionar un superadministrador. Evita que un admin se dé más permisos,
+     * o edite/borre/cambie la contraseña de otro admin.
+     */
+    private function denyIfProtected(Request $request, User $target)
+    {
+        if ((int) $request->user()->rol_id !== 1 && in_array((int) $target->rol_id, [1, 2], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Solo un superadministrador puede gestionar cuentas de administradores.',
+            ], 403);
+        }
+
+        return null;
+    }
 }
-
-
-
-

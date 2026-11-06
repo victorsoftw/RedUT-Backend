@@ -39,13 +39,31 @@ class AppServiceProvider extends ServiceProvider
 
         User::observe(UserObserver::class);
 
-        // Registrar listener para el evento Verified (verificación de email)
-        Event::listen(Verified::class, function ($event) {
-            (new GenerateMatriculaAfterVerification())->handle($event);
-        });
+        // ── Límites de peticiones en rutas públicas ──────────────────────────────
+        // Por correo (y no solo por IP): en la universidad cientos de estudiantes
+        // comparten la misma IP pública, y un límite solo por IP los bloquearía a todos.
+        \Illuminate\Support\Facades\RateLimiter::for('login', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(10)->by('login|' . strtolower((string) $r->input('email')) . '|' . $r->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(300)->by('login-ip|' . $r->ip()),
+        ]);
 
-        // Registrar listener global para las notificaciones
-        Event::listen(UserGeneratedNotification::class, SaveNotificationListener::class);
+        // Rutas que envían correo (registro, reenviar verificación, olvidé mi contraseña):
+        // evita gastar la cuota diaria de correos o usar RedUT para mandar spam.
+        \Illuminate\Support\Facades\RateLimiter::for('email-send', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(3)->by('mail|' . strtolower((string) $r->input('email'))),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(20)->by('mail-h|' . strtolower((string) $r->input('email'))),
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by('mail-ip|' . $r->ip()),
+        ]);
+
+        // Códigos y tokens (2FA de admin, restablecer contraseña)
+        \Illuminate\Support\Facades\RateLimiter::for('auth-code', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(6)->by('code|' . strtolower((string) $r->input('email'))),
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(120)->by('code-ip|' . $r->ip()),
+        ]);
+
+        // Los listeners de app/Listeners (SaveNotificationListener, GenerateMatriculaAfterVerification,
+        // SendWelcomeEmail) los registra Laravel automáticamente. No registrarlos aquí otra vez:
+        // se ejecutaban dos veces y cada notificación se guardaba duplicada.
 
         // ── C4: Gates de acceso según tipo de administrador ───────────────────
         // Los superadmins (rol_id=1) siempre pueden.

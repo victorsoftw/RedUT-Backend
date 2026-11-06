@@ -283,6 +283,13 @@ class AuthController extends Controller
             ], 429);
         }
 
+        // Demasiados intentos fallidos contra esta cuenta desde esta IP
+        if (FailedLoginAttempt::tooManyAttemptsFor($email, $ip)) {
+            return response()->json([
+                'message' => 'Demasiados intentos fallidos para esta cuenta. Espera 10 minutos o restablece tu contraseña.',
+            ], 429);
+        }
+
         $user = User::where('email', $email)->first();
 
         // ─── RF-367: Credenciales incorrectas → registrar intento ────────────
@@ -290,9 +297,9 @@ class AuthController extends Controller
             $userId = $user?->id;
             FailedLoginAttempt::log($email, 'credenciales_incorrectas', $userId);
 
-            // Auto-bloqueo si ≥ 5 intentos en 10 minutos desde esta IP
+            // Auto-bloqueo de la IP solo ante un volumen masivo de fallos (ver FailedLoginAttempt)
             if (FailedLoginAttempt::shouldBlockIp($ip)) {
-                BlockedIp::autoBlock($ip, "Bloqueo automático: 5+ intentos fallidos en 10 minutos para '{$email}'");
+                BlockedIp::autoBlock($ip, "Bloqueo automático: " . FailedLoginAttempt::IP_BLOCK_THRESHOLD . "+ intentos fallidos en 10 minutos (último: '{$email}')");
                 Log::warning("[RF-367] IP {$ip} bloqueada automáticamente por intentos fallidos.", ['email' => $email]);
             }
 
@@ -346,36 +353,14 @@ class AuthController extends Controller
         // ============================================================
         // ESTUDIANTE: Generar token Sanctum directamente
         // ============================================================
-        $token = $user->createToken('auth_token')->plainTextToken;
-        $accessToken = $user->tokens()->latest()->first();
+        $newToken = $user->createToken('auth_token');
+        $token    = $newToken->plainTextToken;
 
         // Registrar/actualizar dispositivo
-        $userAgent  = $request->header('User-Agent') ?? 'Unknown';
-        $ipAddress  = $request->ip();
-        $deviceName = $this->parseDeviceName($userAgent);
+        [$device, $isNewDevice, $isFirstDevice] = $this->trackDevice($user, $request, $newToken->accessToken->id);
+        $ipAddress = $request->ip();
 
-        // Verificar si es el primer inicio de sesión en la historia de la cuenta
-        $isFirstDevice = UserDevice::where('user_id', $user->id)->count() === 0;
-
-        $deviceExists = UserDevice::where('user_id', $user->id)
-            ->where('user_agent', $userAgent)
-            ->exists();
-
-        $device = UserDevice::updateOrCreate(
-            [
-                'user_id'    => $user->id,
-                'user_agent' => $userAgent,
-            ],
-            [
-                'device_name'  => $deviceName,
-                'ip_address'   => $ipAddress,
-                'last_used_at' => now(),
-                'trusted'      => false,
-                'token_id'     => $accessToken->id,
-            ]
-        );
-
-        if (!$deviceExists && !$isFirstDevice) {
+        if ($isNewDevice && !$isFirstDevice) {
             // RF-092 y RF-093: Notificar por UI y Correo el inicio desde nuevo dispositivo
             // App notification
             event(new \App\Events\UserGeneratedNotification(
@@ -453,13 +438,19 @@ class AuthController extends Controller
             return response()->json(['message' => 'Usuario no válido.'], 401);
         }
 
-        if (strtoupper($user->admin_verification_code) !== strtoupper($request->code)) {
+        if (! $user->admin_verification_code
+            || ! hash_equals(strtoupper($user->admin_verification_code), strtoupper($request->code))) {
             // Registrar intento fallido de 2FA
             FailedLoginAttempt::log($email, 'codigo_2fa_incorrecto', $user->id);
 
-            // Auto-bloqueo si acumula ≥ 5 intentos (incluye los del login)
+            // Demasiados códigos incorrectos: el código deja de servir y hay que iniciar sesión otra vez
+            if (FailedLoginAttempt::tooManyAttemptsFor($email, $ip)) {
+                $user->admin_verification_code = null;
+                $user->save();
+            }
+
             if (FailedLoginAttempt::shouldBlockIp($ip)) {
-                BlockedIp::autoBlock($ip, "Bloqueo automático: 5+ intentos fallidos (2FA) para '{$email}'");
+                BlockedIp::autoBlock($ip, "Bloqueo automático: " . FailedLoginAttempt::IP_BLOCK_THRESHOLD . "+ intentos fallidos (2FA) (último: '{$email}')");
             }
 
             return response()->json(['message' => 'Código incorrecto.'], 401);
@@ -470,21 +461,11 @@ class AuthController extends Controller
         $user->save();
 
         // Generar token
-        $token = $user->createToken('auth_token')->plainTextToken;
-        $accessToken = $user->tokens()->latest()->first();
+        $newToken = $user->createToken('auth_token');
+        $token    = $newToken->plainTextToken;
 
-        $userAgent = $request->header('User-Agent') ?? 'Unknown';
-        $ipAddress = $request->ip();
-
-        $device = UserDevice::updateOrCreate(
-            ['user_id' => $user->id, 'user_agent' => $userAgent, 'ip_address' => $ipAddress],
-            [
-                'device_name'  => $this->parseDeviceName($userAgent),
-                'last_used_at' => now(),
-                'trusted'      => true, // El admin ya pasó 2FA
-                'token_id'     => $accessToken->id,
-            ]
-        );
+        // El admin ya pasó 2FA: el dispositivo queda como confiable
+        [$device] = $this->trackDevice($user, $request, $newToken->accessToken->id, true);
 
         $user->load('universidad', 'carrera', 'direccionAcademica', 'rol');
 
@@ -567,7 +548,8 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
         if (!$user) {
-            return response()->json(['message' => 'Correo no encontrado.'], 404);
+            // Mismo mensaje que un token inválido: no revelar qué correos están registrados
+            return response()->json(['message' => 'Token inválido o expirado.'], 400);
         }
 
         $passwordReset = DB::table('password_reset_tokens')
@@ -579,7 +561,7 @@ class AuthController extends Controller
         }
 
         // El token expira en 1 hora
-        if (now()->diffInHours($passwordReset->created_at) > 1) {
+        if (\Carbon\Carbon::parse($passwordReset->created_at)->diffInMinutes(now()) > 60) {
             return response()->json(['message' => 'El enlace ha expirado. Solicita uno nuevo.'], 400);
         }
 
@@ -689,7 +671,7 @@ class AuthController extends Controller
         }
 
         // Verificar que no hayan pasado 4 meses
-        if ($user->deleted_at && now()->diffInMonths($user->deleted_at) >= 4) {
+        if ($user->deleted_at && \Carbon\Carbon::parse($user->deleted_at)->diffInMonths(now()) >= 4) {
             return response()->json([
                 'message' => 'No es posible reactivar la cuenta. Han pasado más de 4 meses desde la desactivación.',
             ], 403);
@@ -699,7 +681,9 @@ class AuthController extends Controller
         $user->deleted_at = null;
         $user->save();
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $newToken = $user->createToken('auth_token');
+        $token    = $newToken->plainTextToken;
+        $this->trackDevice($user, $request, $newToken->accessToken->id);
 
         return response()->json([
             'message'      => 'Cuenta reactivada correctamente.',
@@ -822,16 +806,85 @@ class AuthController extends Controller
         return config('app.url') . '/media/file?path=' . $foto;
     }
 
+    /**
+     * Registra o actualiza el dispositivo desde el que se inicia sesión.
+     *
+     * El equipo se reconoce por el header X-Device-Id (un identificador aleatorio que
+     * el frontend guarda en el navegador). Así el mismo equipo no se toma como "nuevo"
+     * cuando el navegador se actualiza y cambia su User-Agent. Si no llega el header
+     * (clientes viejos), se reconoce por User-Agent como antes.
+     *
+     * @return array{0: UserDevice, 1: bool, 2: bool} [dispositivo, esNuevo, esElPrimeroDeLaCuenta]
+     */
+    private function trackDevice(User $user, Request $request, int $tokenId, bool $trusted = false): array
+    {
+        $userAgent = (string) ($request->header('User-Agent') ?: 'Unknown');
+        $deviceId  = (string) $request->header('X-Device-Id', '');
+        if (! preg_match('/^[A-Za-z0-9-]{16,64}$/', $deviceId)) {
+            $deviceId = null;
+        }
+
+        $isFirstDevice = ! UserDevice::where('user_id', $user->id)->exists();
+
+        $device = null;
+        if ($deviceId) {
+            $device = UserDevice::where('user_id', $user->id)->where('device_id', $deviceId)->first();
+        }
+        if (! $device) {
+            // Sin identificador (versión vieja del frontend) o registros anteriores a él:
+            // se reconoce el mismo navegador por su User-Agent.
+            $device = UserDevice::where('user_id', $user->id)
+                ->where('user_agent', $userAgent)
+                ->when($deviceId, fn ($q) => $q->whereNull('device_id'))
+                ->latest('last_used_at')
+                ->first();
+        }
+
+        $isNewDevice = ! $device;
+        $device ??= new UserDevice(['user_id' => $user->id]);
+
+        $device->fill([
+            'device_id'    => $deviceId ?? $device->device_id,
+            'user_agent'   => $userAgent,
+            'device_name'  => $this->parseDeviceName($userAgent),
+            'ip_address'   => $request->ip(),
+            'last_used_at' => now(),
+            'token_id'     => $tokenId,
+            'trusted'      => $trusted || (bool) $device->trusted,
+        ]);
+        $device->save();
+
+        return [$device, $isNewDevice, $isFirstDevice];
+    }
+
     /** Detecta el nombre del dispositivo desde el User-Agent */
     private function parseDeviceName(string $userAgent): string
     {
-        if (str_contains($userAgent, 'iPhone'))  return 'iPhone';
-        if (str_contains($userAgent, 'iPad'))    return 'iPad';
-        if (str_contains($userAgent, 'Android')) return 'Android';
-        if (str_contains($userAgent, 'Windows')) return 'Windows PC';
-        if (str_contains($userAgent, 'Mac'))     return 'Mac';
-        if (str_contains($userAgent, 'Linux'))   return 'Linux';
-        return 'Dispositivo desconocido';
+        $os = match (true) {
+            str_contains($userAgent, 'iPhone')  => 'iPhone',
+            str_contains($userAgent, 'iPad')    => 'iPad',
+            str_contains($userAgent, 'Android') => 'Android',
+            str_contains($userAgent, 'Windows') => 'Windows',
+            str_contains($userAgent, 'Mac')     => 'Mac',
+            str_contains($userAgent, 'Linux')   => 'Linux',
+            default                             => null,
+        };
+
+        $browser = match (true) {
+            str_contains($userAgent, 'Instagram')                                   => 'Instagram',
+            str_contains($userAgent, 'FBAN') || str_contains($userAgent, 'FBAV')    => 'Facebook',
+            str_contains($userAgent, 'WhatsApp')                                    => 'WhatsApp',
+            str_contains($userAgent, 'Edg/')                                        => 'Edge',
+            str_contains($userAgent, 'OPR/') || str_contains($userAgent, 'Opera')   => 'Opera',
+            str_contains($userAgent, 'SamsungBrowser')                              => 'Samsung Internet',
+            str_contains($userAgent, 'Firefox') || str_contains($userAgent, 'FxiOS')=> 'Firefox',
+            str_contains($userAgent, 'Chrome') || str_contains($userAgent, 'CriOS') => 'Chrome',
+            str_contains($userAgent, 'Safari')                                      => 'Safari',
+            default                                                                 => null,
+        };
+
+        if ($os && $browser) return "{$browser} en {$os}";
+        return $os ?? $browser ?? 'Dispositivo desconocido';
     }
 }
 
