@@ -299,7 +299,7 @@ class PostController extends Controller
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Error', 'error' => $e->getMessage()], 500);
+            return response()->json(['message' => 'Error', 'error' => $this->safeError($e)], 500);
         }
     }
 

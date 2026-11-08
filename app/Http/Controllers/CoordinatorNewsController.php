@@ -112,7 +112,7 @@ class CoordinatorNewsController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error creating news: ' . $e->getMessage());
-            return response()->json(['error' => $e->getMessage()], 500);
+            return response()->json(['error' => $this->safeError($e)], 500);
         }
     }
 

@@ -111,7 +111,7 @@ class AdminUserController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al cargar usuarios',
-                'error' => $e->getMessage()
+                'error' => $this->safeError($e)
             ], 500);
         }
     }
@@ -229,7 +229,7 @@ class AdminUserController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al actualizar usuario',
-                'error' => $e->getMessage()
+                'error' => $this->safeError($e)
             ], 500);
         }
     }

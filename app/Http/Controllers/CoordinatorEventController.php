@@ -123,7 +123,7 @@ class CoordinatorEventController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error creating event: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-            return response()->json(['error' => $e->getMessage()], 500);
+            return response()->json(['error' => $this->safeError($e)], 500);
         }
     }
 

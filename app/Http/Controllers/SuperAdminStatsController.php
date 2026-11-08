@@ -178,7 +178,7 @@ class SuperAdminStatsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al obtener estadísticas avanzadas.',
-                'error'   => $e->getMessage(),
+                'error'   => $this->safeError($e),
             ], 500);
         }
     }

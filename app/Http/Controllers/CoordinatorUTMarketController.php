@@ -97,7 +97,7 @@ class CoordinatorUTMarketController extends Controller
             return response()->json(['data' => $this->formatProduct($product)], 201);
         } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Error al crear el producto.', 'error' => $e->getMessage()], 500);
+            return response()->json(['message' => 'Error al crear el producto.', 'error' => $this->safeError($e)], 500);
         }
     }
 
@@ -161,7 +161,7 @@ class CoordinatorUTMarketController extends Controller
             return response()->json(['data' => $this->formatProduct($product)]);
         } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Error al actualizar el producto.', 'error' => $e->getMessage()], 500);
+            return response()->json(['message' => 'Error al actualizar el producto.', 'error' => $this->safeError($e)], 500);
         }
     }
 

@@ -65,7 +65,7 @@ class PostTestController extends Controller
             
         } catch (\Exception $e) {
             return response()->json([
-                'error' => $e->getMessage(),
+                'error' => $this->safeError($e),
                 'line' => $e->getLine(),
                 'file' => $e->getFile(),
             ], 500);

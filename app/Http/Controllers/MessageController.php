@@ -138,11 +138,8 @@ class MessageController extends Controller
         return response()->json(['conversations' => collect($activeConversations)->sortByDesc('updated_at')->values()], 200);
     } catch (\Throwable $e) {
         return response()->json([
-            'error' => 'Error in conversations',
-            'message' => $e->getMessage(),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString()
+            'error'   => 'No se pudieron cargar las conversaciones.',
+            'message' => $this->safeError($e),
         ], 500);
     }
 }

@@ -126,7 +126,7 @@ class AdminController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al cargar estadísticas del dashboard',
-                'error' => $e->getMessage()
+                'error' => $this->safeError($e)
             ], 500);
         }
     }
@@ -168,7 +168,7 @@ class AdminController extends Controller
                 'message' => 'Datos listos para exportación a PDF'
             ]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Error al generar reporte', 'error' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Error al generar reporte', 'error' => $this->safeError($e)], 500);
         }
     }
 

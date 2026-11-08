@@ -90,7 +90,7 @@ class AdminSanctionController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Error al enviar advertencia', 'error' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Error al enviar advertencia', 'error' => $this->safeError($e)], 500);
         }
     }
 
@@ -160,7 +160,7 @@ class AdminSanctionController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Error al suspender usuario', 'error' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Error al suspender usuario', 'error' => $this->safeError($e)], 500);
         }
     }
 
@@ -195,7 +195,7 @@ class AdminSanctionController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Error al reactivar usuario', 'error' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Error al reactivar usuario', 'error' => $this->safeError($e)], 500);
         }
     }
 
@@ -287,7 +287,7 @@ class AdminSanctionController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Error al resolver la apelación', 'error' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Error al resolver la apelación', 'error' => $this->safeError($e)], 500);
         }
     }
 }

@@ -102,7 +102,6 @@ class AuthController extends Controller
             ]);
             return response()->json([
                 'message' => 'Error al enviar el correo de verificación. Intenta de nuevo más tarde.',
-                'debug_mail_error' => $e->getMessage(), // TEMPORAL - borrar después
             ], 500);
         }
 
@@ -328,6 +327,7 @@ class AuthController extends Controller
         if (in_array($user->rol_id, [1, 2])) { // 1=superadmin, 2=admin
             $verificationCode = strtoupper(Str::random(6));
             $user->admin_verification_code = $verificationCode;
+            \Illuminate\Support\Facades\Cache::put('admin2fa:' . $user->id, true, now()->addMinutes(10)); // el código vale 10 minutos
             $user->save();
 
             try {
@@ -337,7 +337,7 @@ class AuthController extends Controller
             } catch (\Exception $e) {
                 return response()->json([
                     'message' => 'Error al enviar el código de verificación.',
-                    'error'   => $e->getMessage(),
+                    'error'   => $this->safeError($e),
                 ], 500);
             }
 
@@ -438,6 +438,13 @@ class AuthController extends Controller
             return response()->json(['message' => 'Usuario no válido.'], 401);
         }
 
+        // El código solo vale 10 minutos desde que se envió
+        if ($user->admin_verification_code && ! \Illuminate\Support\Facades\Cache::has('admin2fa:' . $user->id)) {
+            $user->admin_verification_code = null;
+            $user->save();
+            return response()->json(['message' => 'El código expiró. Inicia sesión otra vez para recibir uno nuevo.'], 401);
+        }
+
         if (! $user->admin_verification_code
             || ! hash_equals(strtoupper($user->admin_verification_code), strtoupper($request->code))) {
             // Registrar intento fallido de 2FA
@@ -496,6 +503,7 @@ class AuthController extends Controller
 
         $verificationCode = strtoupper(Str::random(6));
         $user->admin_verification_code = $verificationCode;
+            \Illuminate\Support\Facades\Cache::put('admin2fa:' . $user->id, true, now()->addMinutes(10)); // el código vale 10 minutos
         $user->save();
 
         Mail::send('emails.admin_verification_code', ['code' => $verificationCode], function ($message) use ($user) {

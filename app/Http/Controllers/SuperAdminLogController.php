@@ -97,7 +97,7 @@ class SuperAdminLogController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al leer el log del sistema.',
-                'error'   => $e->getMessage(),
+                'error'   => $this->safeError($e),
             ], 500);
         }
     }

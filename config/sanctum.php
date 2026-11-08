@@ -47,7 +47,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Las sesiones caducan a los 30 días (en minutos). Antes no caducaban nunca:
+    // un token robado servía para siempre. Al caducar, el frontend manda al login.
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 43200),
 
     /*
     |--------------------------------------------------------------------------
