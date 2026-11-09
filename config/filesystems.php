@@ -71,7 +71,12 @@ return [
             'url'                     => env('CLOUDFLARE_R2_PUBLIC_URL'),
             'endpoint'                => env('CLOUDFLARE_R2_ENDPOINT'),
             'use_path_style_endpoint' => true,
-            'visibility'              => 'public',
+            // R2 no implementa ACL (x-amz-acl): no se manda 'visibility' => 'public'.
+            // El acceso público lo da el dominio media.redut.com.mx del bucket.
+            // Las versiones nuevas del SDK de AWS agregan sumas de verificación (CRC32)
+            // que R2 puede rechazar con "NotImplemented"; solo se envían cuando son obligatorias.
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
             'throw'                   => false,
             'report'                  => true, // si R2 rechaza una subida, el motivo queda en el log
         ],
