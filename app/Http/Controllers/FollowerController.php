@@ -394,11 +394,10 @@ class FollowerController extends Controller
             'procesos'      => 'ing_procesos',
             'acuicultura'   => 'ing_acuicultura',
         ];
-        // ─── Obtener prefijo de la matrícula (dígitos 3 y 4) ──────────────────
-        $miPrefijo = null;
-        if ($currentUser->matricula && strlen($currentUser->matricula) >= 4) {
-            $miPrefijo = substr($currentUser->matricula, 2, 2);
-        }
+        // ─── Prefijo de carrera = los 2 primeros dígitos de la matrícula ─────
+        // La matrícula se guarda sin "al": "05-023-0323" → "05" (Desarrollo de Software).
+        // TSU e Ingeniería/Licenciatura de un mismo programa comparten prefijo.
+        $miPrefijo = preg_match('/^(\d{2})-/', (string) $currentUser->matricula, $m) ? $m[1] : null;
 
         // Si no se puede obtener el prefijo, hacer fallback a la lógica antigua
         if (!$miPrefijo) {
@@ -450,8 +449,8 @@ class FollowerController extends Controller
         if ($filter === 'otras') {
             if ($miPrefijo) {
                 // Otras carreras: usuarios con prefijo distinto, excluyendo nulos o inválidos
-                $query->whereRaw("SUBSTRING(matricula, 3, 2) != ?", [$miPrefijo])
-                      ->whereRaw("LENGTH(matricula) >= 4");
+                $query->where('matricula', 'like', '__-%')
+                      ->whereRaw('LEFT(matricula, 2) != ?', [$miPrefijo]);
             } else {
                 $query->whereNotIn('carrera_id', $carreraIdsGrupo ?? []);
             }
@@ -459,7 +458,7 @@ class FollowerController extends Controller
         } else {
             if ($miPrefijo) {
                 // Mi carrera: usuarios con el mismo prefijo
-                $query->whereRaw("SUBSTRING(matricula, 3, 2) = ?", [$miPrefijo]);
+                $query->whereRaw('LEFT(matricula, 2) = ?', [$miPrefijo]);
             } else {
                 $query->whereIn('carrera_id', $carreraIdsGrupo ?? []);
             }

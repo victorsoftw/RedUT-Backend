@@ -120,8 +120,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Búsqueda de usuarios
     Route::get('/users/search', [UserController::class, 'search']);
 
-    // Sugerencias de usuarios
-    Route::get('/users/suggestions', [UserController::class, 'suggestions']);
+    // Sugerencias de usuarios: la ruta activa está más abajo (FollowerController@suggestions).
+    // Aquí había otra con la misma URL que Laravel ignoraba porque la última registrada gana.
 
     // SETTINGS
     Route::get('/settings', [UserSettingController::class, 'show']);
