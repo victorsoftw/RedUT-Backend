@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Events\UserGeneratedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -17,7 +18,8 @@ class AdminPostController extends Controller
     {
         $perPage = $request->get('per_page', 20);
         $search = $request->get('search');
-        $estado = $request->get('estado'); // activo, oculto, eliminado
+        $estado = $request->get('estado', $request->get('status')); // activo | oculto
+        $estado = ['active' => 'activo', 'hidden' => 'oculto'][$estado] ?? $estado;
 
         $query = Post::with([
             'user:id,nombre,apellidos,username,email,foto',
@@ -36,7 +38,7 @@ class AdminPostController extends Controller
             });
         }
 
-        if ($estado) {
+        if (in_array($estado, ['activo', 'oculto'], true)) {
             $query->where('estado', $estado);
         }
 
@@ -77,8 +79,12 @@ class AdminPostController extends Controller
     /**
      * RF-240: Ocultar publicación temporalmente
      */
-    public function hide($id)
+    public function hide(Request $request, $id)
     {
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
         $post = Post::find($id);
 
         if (!$post) {
@@ -88,9 +94,16 @@ class AdminPostController extends Controller
         $post->estado = 'oculto';
         $post->save();
 
+        $motivo = trim((string) ($data['reason'] ?? ''));
+        $this->notifyAuthor(
+            $post,
+            'Un moderador ocultó tu publicación. Motivo: ' . ($motivo !== '' ? $motivo : 'no cumple con las normas de la comunidad.'),
+            ['reason' => $motivo !== '' ? $motivo : null, 'action' => 'hidden']
+        );
+
         return response()->json([
             'success' => true,
-            'message' => 'Publicación ocultada exitosamente'
+            'message' => 'Publicación ocultada. Se notificó al autor.'
         ]);
     }
 
@@ -108,6 +121,8 @@ class AdminPostController extends Controller
         $post->estado = 'activo';
         $post->save();
 
+        $this->notifyAuthor($post, 'Tu publicación volvió a estar visible para la comunidad.', ['action' => 'restored']);
+
         return response()->json([
             'success' => true,
             'message' => 'Publicación restaurada exitosamente'
@@ -119,37 +134,56 @@ class AdminPostController extends Controller
      */
     public function destroy($id, Request $request)
     {
-        $post = Post::find($id);
+        $post = Post::with('images')->find($id);
 
         if (!$post) {
             return response()->json(['success' => false, 'message' => 'Publicación no encontrada'], 404);
         }
 
-        $force = $request->get('force', false);
+        // Antes se intentaba guardar estado = 'eliminado', que la columna no acepta
+        // (solo 'activo' u 'oculto') y la petición fallaba con error 500.
+        // Eliminar es definitivo: se borran las imágenes y la publicación
+        // (comentarios, reacciones y reportes se borran en cascada).
+        $authorId = $post->user_id;
+        $disk = config('filesystems.media_disk', 'public');
 
-        if ($force) {
-            // Eliminar imágenes de storage si es eliminación física
-            foreach ($post->images as $img) {
-                if ($img->imagen_url) {
-                    Storage::disk(config('filesystems.media_disk', 'public'))->delete($img->imagen_url);
+        foreach ($post->images as $img) {
+            if ($img->imagen_url) {
+                try {
+                    Storage::disk($disk)->delete($img->imagen_url);
+                } catch (\Throwable $e) {
+                    report($e);
                 }
             }
-            $post->delete();
-            $message = 'Publicación eliminada permanentemente';
-        } else {
-            // Eliminación lógica (estado = eliminado)
-            $post->estado = 'eliminado';
-            $post->save();
-            $message = 'Publicación marcada como eliminada';
         }
+
+        $post->delete();
+
+        event(new UserGeneratedNotification(
+            $authorId,
+            'report_status',
+            'Un moderador eliminó una de tus publicaciones por no cumplir con las normas de la comunidad.',
+            null,
+            null,
+            ['url' => '/notificaciones', 'action' => 'deleted']
+        ));
 
         return response()->json([
             'success' => true,
-            'message' => $message
+            'message' => 'Publicación eliminada permanentemente'
         ]);
     }
+
+    /** Aviso al autor de la publicación (aparece en sus notificaciones). */
+    private function notifyAuthor(Post $post, string $mensaje, array $extra = []): void
+    {
+        event(new UserGeneratedNotification(
+            $post->user_id,
+            'report_status',
+            $mensaje,
+            'post',
+            $post->id,
+            array_merge(['url' => '/notificaciones'], $extra)
+        ));
+    }
 }
-
-
-
-

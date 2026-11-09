@@ -73,7 +73,7 @@ return [
             'use_path_style_endpoint' => true,
             'visibility'              => 'public',
             'throw'                   => false,
-            'report'                  => false,
+            'report'                  => true, // si R2 rechaza una subida, el motivo queda en el log
         ],
 
     ],

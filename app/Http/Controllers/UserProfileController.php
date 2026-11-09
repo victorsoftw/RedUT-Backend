@@ -33,7 +33,7 @@ class UserProfileController extends Controller
         ]);
 
         // Contar posts del usuario
-        $postsCount = $user->posts()->count();
+        $postsCount = $user->posts()->where('estado', 'activo')->count();
 
         return response()->json([
             'user' => [
@@ -212,18 +212,21 @@ class UserProfileController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // Eliminar foto anterior si existe Y NO es de Google
-        if ($user->foto && !str_contains($user->foto, 'googleusercontent.com')) {
-            Storage::disk(config('filesystems.media_disk', 'public'))->delete($user->foto);
-        }
+        $disk = config('filesystems.media_disk', 'public');
 
-        // Guardar nueva foto
-        $path = $request->file('foto')->store('fotos_perfil', config('filesystems.media_disk', 'public'));
+        // Primero se guarda la nueva foto; la anterior solo se borra si la nueva subió bien
+        // (antes se borraba primero y, si la subida fallaba, el estudiante se quedaba sin foto).
+        $path = $request->file('foto')->store('fotos_perfil', $disk);
         if (!$path) {
-            return response()->json(['message' => 'Error al subir la foto.'], 500);
+            return response()->json(['message' => 'No se pudo guardar la foto. Intenta de nuevo en unos minutos.'], 500);
         }
 
+        $anterior = $user->foto;
         $user->update(['foto' => $path]);
+
+        if ($anterior && !str_contains($anterior, 'googleusercontent.com')) {
+            Storage::disk($disk)->delete($anterior);
+        }
 
         return response()->json([
             'message' => 'Foto actualizada correctamente',
@@ -329,7 +332,7 @@ class UserProfileController extends Controller
         }
 
         // Contar posts del usuario
-        $postsCount = $user->posts()->count();
+        $postsCount = $user->posts()->where('estado', 'activo')->count();
 
         return response()->json([
             'user' => [

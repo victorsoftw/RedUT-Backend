@@ -89,6 +89,7 @@ class SearchController extends Controller
         $blockedIds = Auth::user()->getBlockedUserIds();
 
         $posts = Post::where('texto', 'LIKE', "%{$query}%")
+            ->where('estado', 'activo')
             ->whereNotIn('user_id', $blockedIds)
             ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'images', 'reactions', 'comments'])
             ->orderBy('created_at', 'desc')
@@ -127,6 +128,7 @@ class SearchController extends Controller
         $blockedIds = Auth::user()->getBlockedUserIds();
 
         $posts = $hashtagModel->posts()
+            ->where('posts.estado', 'activo')
             ->whereNotIn('user_id', $blockedIds)
             ->with(['user:id,nombre,username,foto', 'images', 'reactions', 'comments'])
             ->orderBy('created_at', 'desc')

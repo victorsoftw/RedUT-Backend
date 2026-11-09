@@ -31,6 +31,7 @@ class PostController extends Controller
 
         $query = Post::with(['user.carrera', 'images'])
             ->withCount('likes')
+            ->where('posts.estado', 'activo') // las ocultas por moderación no se muestran
             ->whereHas('user', fn($q) => $q->where('rol_id', 4)->where('estado', 'activo'))
             ->whereNotIn('user_id', $blockedIds);
 
@@ -133,6 +134,7 @@ class PostController extends Controller
             ->withCount('likes')
             ->whereNotIn('user_id', $blockedIds)
             ->where('id', $id)
+            ->where('estado', 'activo')
             ->firstOrFail();
 
         $userLiked = Like::where('user_id', $user->id)->where('post_id', $post->id)->exists();
@@ -468,6 +470,7 @@ class PostController extends Controller
 
         // Obtener posts del usuario
         $posts = Post::where('user_id', $userId)
+            ->where('estado', 'activo')
             ->withAllRelations()
             ->recent()
             ->get();

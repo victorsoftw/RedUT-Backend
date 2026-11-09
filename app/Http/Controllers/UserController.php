@@ -228,6 +228,7 @@ public function posts($userId)
     }
 
     $posts = \App\Models\Post::where('user_id', $userId)
+        ->where('estado', 'activo')
         ->with(['user.carrera', 'images'])
         ->withCount('likes')
         ->orderBy('created_at', 'desc')
