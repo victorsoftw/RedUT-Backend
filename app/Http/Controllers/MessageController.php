@@ -505,25 +505,36 @@ class MessageController extends Controller
         }
 
         // ================= CREACIÓN REAL ==================
-        $message = Message::create([
-            'conversation_id' => $conversationId,
-            'sender_id' => $user->id,
-            'contenido' => $request->contenido,
-            'reply_to_message_id' => $request->reply_to_message_id,
-            'tiene_multimedia' => $request->hasFile('media') ? true : false,
-        ]);
+        // El mensaje y sus archivos se guardan juntos: si un archivo no se puede subir,
+        // no queda un mensaje a medias.
+        \Illuminate\Support\Facades\DB::beginTransaction();
+        try {
+            $message = Message::create([
+                'conversation_id' => $conversationId,
+                'sender_id' => $user->id,
+                'contenido' => $request->contenido,
+                'reply_to_message_id' => $request->reply_to_message_id,
+                'tiene_multimedia' => $request->hasFile('media') ? true : false,
+            ]);
 
-        if ($request->hasFile('media')) {
-            foreach ($request->file('media') as $file) {
-                $path = $file->store('messages', config('filesystems.media_disk', 'public'));
-                $isImg = in_array($file->getClientOriginalExtension(), ['jpeg','jpg','png','gif','webp']);
-                
-                MessageMedia::create([
-                    'message_id' => $message->id,
-                    'file_path' => $path,
-                    'type' => $isImg ? 'image' : 'video' // RF-059 solo foto/video sin voz
-                ]);
+            if ($request->hasFile('media')) {
+                foreach ($request->file('media') as $file) {
+                    $path = $file->store('messages', config('filesystems.media_disk', 'public'));
+                    $isImg = in_array($file->getClientOriginalExtension(), ['jpeg','jpg','png','gif','webp']);
+
+                    MessageMedia::create([
+                        'message_id' => $message->id,
+                        'file_path' => $path,
+                        'type' => $isImg ? 'image' : 'video' // RF-059 solo foto/video sin voz
+                    ]);
+                }
             }
+
+            \Illuminate\Support\Facades\DB::commit();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
+            report($e);
+            return response()->json(['message' => 'No se pudo enviar el archivo. Intenta de nuevo.'], 500);
         }
 
         $conversation->update([

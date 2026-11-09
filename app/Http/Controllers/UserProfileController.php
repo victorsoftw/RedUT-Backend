@@ -216,7 +216,12 @@ class UserProfileController extends Controller
 
         // Primero se guarda la nueva foto; la anterior solo se borra si la nueva subió bien
         // (antes se borraba primero y, si la subida fallaba, el estudiante se quedaba sin foto).
-        $path = $request->file('foto')->store('fotos_perfil', $disk);
+        try {
+            $path = $request->file('foto')->store('fotos_perfil', $disk);
+        } catch (\Throwable $e) {
+            report($e);
+            $path = false;
+        }
         if (!$path) {
             return response()->json(['message' => 'No se pudo guardar la foto. Intenta de nuevo en unos minutos.'], 500);
         }

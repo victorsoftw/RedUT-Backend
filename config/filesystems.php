@@ -77,8 +77,11 @@ return [
             // que R2 puede rechazar con "NotImplemented"; solo se envían cuando son obligatorias.
             'request_checksum_calculation' => 'when_required',
             'response_checksum_validation' => 'when_required',
-            'throw'                   => false,
-            'report'                  => true, // si R2 rechaza una subida, el motivo queda en el log
+            // Si R2 rechaza una subida se lanza un error: la operación completa falla y las
+            // transacciones deshacen lo guardado. Antes se guardaba el registro con la ruta
+            // vacía (anuncios con imagen rota) sin avisar a nadie.
+            'throw'                   => true,
+            'report'                  => true, // el motivo queda en el log de Railway
         ],
 
     ],

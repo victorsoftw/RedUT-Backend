@@ -123,7 +123,7 @@ class CoordinatorEventController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error creating event: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-            return response()->json(['error' => $this->safeError($e)], 500);
+            return response()->json(['message' => 'No se pudo guardar el evento (las imágenes no se subieron). Intenta de nuevo.', 'error' => $this->safeError($e)], 500);
         }
     }
 
