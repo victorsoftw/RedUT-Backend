@@ -321,6 +321,38 @@ class AuthController extends Controller
             ], 403);
         }
 
+        // Cuenta suspendida por un administrador. Antes no se revisaba aquí y el
+        // estudiante suspendido podía volver a entrar sin problema.
+        if ($user->estado === 'suspendido') {
+            $sancion = \App\Models\UserSanction::where('user_id', $user->id)
+                ->where('estado', 'activa')
+                ->whereIn('tipo', ['suspension_temporal', 'suspension_permanente'])
+                ->latest('fecha_inicio')
+                ->first();
+
+            // La suspensión temporal ya terminó: se reactiva la cuenta automáticamente
+            if ($sancion && $sancion->tipo === 'suspension_temporal' && $sancion->fecha_fin && $sancion->fecha_fin->isPast()) {
+                $sancion->update(['estado' => 'cumplida']);
+                $user->estado = 'activo';
+                $user->save();
+            } else {
+                $hasta = ($sancion && $sancion->fecha_fin)
+                    ? ' hasta el ' . $sancion->fecha_fin->timezone('America/Mazatlan')->format('d/m/Y H:i')
+                    : '';
+                return response()->json([
+                    'message'   => 'Tu cuenta está suspendida' . $hasta . '. Si crees que es un error, escribe a soporte@redut.com.mx.',
+                    'suspended' => true,
+                ], 403);
+            }
+        }
+
+        // Cuenta dada de baja
+        if ($user->estado === 'baja') {
+            return response()->json([
+                'message' => 'Esta cuenta fue dada de baja. Si crees que es un error, escribe a soporte@redut.com.mx.',
+            ], 403);
+        }
+
         // ============================================================
         // RF-005: DETECCIÓN DE ROL - Admin/Superadmin → 2FA
         // ============================================================
