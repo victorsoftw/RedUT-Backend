@@ -131,6 +131,7 @@ class MessageController extends Controller
                     ->first();
                 if ($receivedReq) {
                     $activeConversations[count($activeConversations) - 1]['is_request'] = true;
+                    $activeConversations[count($activeConversations) - 1]['request_id'] = $receivedReq->id;
                 }
             }
         } // <--- CIERRA EL FOREACH AQUI!
@@ -691,11 +692,9 @@ class MessageController extends Controller
 
     public function acceptRequest($id)
     {
-        $user = Auth::user();
-        $req = MsgRequest::findOrFail($id);
-
-        if ($req->receiver_id !== $user->id) {
-            return response()->json(['message' => 'No autorizado'], 403);
+        $req = $this->findReceivedRequest($id);
+        if (!$req) {
+            return response()->json(['message' => 'Esta solicitud ya no está disponible.'], 404);
         }
 
         $req->status = 'accepted';
@@ -707,11 +706,9 @@ class MessageController extends Controller
 
     public function rejectRequest($id)
     {
-        $user = Auth::user();
-        $req = MsgRequest::findOrFail($id);
-
-        if ($req->receiver_id !== $user->id) {
-            return response()->json(['message' => 'No autorizado'], 403);
+        $req = $this->findReceivedRequest($id);
+        if (!$req) {
+            return response()->json(['message' => 'Esta solicitud ya no está disponible.'], 404);
         }
 
         $req->status = 'rejected';
@@ -719,6 +716,36 @@ class MessageController extends Controller
         $req->save();
 
         return response()->json(['message' => 'Solicitud rechazada.']);
+    }
+
+    /**
+     * Busca una solicitud de mensaje PENDIENTE que recibió el usuario actual.
+     * El chat manda el id de la conversación (antes el servidor lo buscaba como id de
+     * solicitud y respondía 404, y "Aceptar" no hacía nada). Se acepta cualquiera de los dos:
+     * primero como id de solicitud, si no, como id de conversación.
+     */
+    private function findReceivedRequest($id): ?MsgRequest
+    {
+        $user = Auth::user();
+
+        $req = MsgRequest::where('id', $id)
+            ->where('receiver_id', $user->id)
+            ->where('status', 'pending')
+            ->first();
+        if ($req) {
+            return $req;
+        }
+
+        $conversation = Conversation::find($id);
+        if (!$conversation || ((int) $conversation->user1_id !== (int) $user->id && (int) $conversation->user2_id !== (int) $user->id)) {
+            return null;
+        }
+        $otherId = (int) $conversation->user1_id === (int) $user->id ? $conversation->user2_id : $conversation->user1_id;
+
+        return MsgRequest::where('sender_id', $otherId)
+            ->where('receiver_id', $user->id)
+            ->where('status', 'pending')
+            ->first();
     }
 
 }
