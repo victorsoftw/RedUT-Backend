@@ -57,7 +57,10 @@ class UserProfileController extends Controller
                 'genero' => $user->profile->genero,
                 'ubicacion' => $user->profile->ubicacion,
                 'website' => $user->profile->website,
-                'description' => $user->profile->description,                'show_email' => $user->profile->show_email ?? true,
+                'description' => $user->profile->description,
+                'foto_portada' => self::urlPortada($user->profile),
+                'foto_portada_pos' => $user->profile->foto_portada_pos ?? 50,
+                'show_email' => $user->profile->show_email ?? true,
                 'show_phone' => $user->profile->show_phone ?? false,
                 'show_birthday' => $user->profile->show_birthday ?? true,
                 'show_bio' => $user->profile->show_bio ?? true,
@@ -271,33 +274,124 @@ class UserProfileController extends Controller
     }
 
     /**
-     * Actualizar foto de portada
+     * URL pública de la foto de portada (null = fondo verde por defecto).
+     */
+    public static function urlPortada($profile): ?string
+    {
+        $path = $profile?->foto_portada;
+        return $path ? config('app.url') . '/media/file?path=' . $path : null;
+    }
+
+    /** La columna existe solo después de correr la migración 2026_11_12_100000. */
+    private function portadaDisponible(): bool
+    {
+        static $ok = null;
+        return $ok ??= \Illuminate\Support\Facades\Schema::hasColumn('user_profiles', 'foto_portada');
+    }
+
+    /**
+     * Subir / cambiar foto de portada (banner del perfil)
+     * POST /perfil/foto-portada  (foto_portada: imagen, posicion: 0-100 opcional)
      */
     public function updateCoverPhoto(Request $request)
     {
+        if (!$this->portadaDisponible()) {
+            return response()->json(['message' => 'La foto de portada aún no está disponible.'], 503);
+        }
+
         $request->validate([
-            'foto_portada' => 'required|image|mimes:jpg,jpeg,png|max:5120', // 5MB
+            'foto_portada' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240', // 10MB
+            'posicion' => 'nullable|integer|min:0|max:100',
+        ], [
+            'foto_portada.required' => 'Selecciona una imagen.',
+            'foto_portada.image' => 'El archivo debe ser una imagen.',
+            'foto_portada.mimes' => 'Solo se permiten imágenes JPG, PNG o WEBP.',
+            'foto_portada.max' => 'La imagen no debe superar los 10 MB.',
         ]);
 
         /** @var \App\Models\User $user */
         $user = Auth::user();
-        
         $profile = $user->profile ?? $user->profile()->create([]);
+        $disk = config('filesystems.media_disk', 'public');
 
-        // Eliminar foto anterior si existe
-        if ($profile->foto_portada) {
-            Storage::disk(config('filesystems.media_disk', 'public'))->delete($profile->foto_portada);
+        // Primero se guarda la nueva; la anterior solo se borra si la nueva subió bien.
+        try {
+            $path = $request->file('foto_portada')->store('fotos_portada', $disk);
+        } catch (\Throwable $e) {
+            report($e);
+            $path = false;
+        }
+        if (!$path) {
+            return response()->json(['message' => 'No se pudo guardar la foto. Intenta de nuevo en unos minutos.'], 500);
         }
 
-        $path = $request->file('foto_portada')->store('fotos_portada', config('filesystems.media_disk', 'public'));
+        $anterior = $profile->foto_portada;
+        $profile->update([
+            'foto_portada' => $path,
+            'foto_portada_pos' => (int) $request->input('posicion', 50),
+        ]);
 
-        $profile->update(['foto_portada' => $path]);
+        if ($anterior && $anterior !== $path) {
+            Storage::disk($disk)->delete($anterior);
+        }
 
         return response()->json([
-            'message' => 'Foto de portada actualizada exitosamente',
-            'path' => $path,
-            'url' => config('app.url') . '/media/file?path=' . $path,
+            'message' => 'Foto de portada actualizada',
+            'foto_portada' => self::urlPortada($profile),
+            'foto_portada_pos' => $profile->foto_portada_pos,
         ], 200);
+    }
+
+    /**
+     * Ajustar la posición vertical de la portada sin volver a subirla
+     * PUT /perfil/foto-portada/posicion  (posicion: 0-100)
+     */
+    public function updateCoverPosition(Request $request)
+    {
+        if (!$this->portadaDisponible()) {
+            return response()->json(['message' => 'La foto de portada aún no está disponible.'], 503);
+        }
+
+        $request->validate(['posicion' => 'required|integer|min:0|max:100']);
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $profile = $user->profile;
+
+        if (!$profile || !$profile->foto_portada) {
+            return response()->json(['message' => 'No tienes foto de portada.'], 400);
+        }
+
+        $profile->update(['foto_portada_pos' => (int) $request->input('posicion')]);
+
+        return response()->json([
+            'message' => 'Posición actualizada',
+            'foto_portada_pos' => $profile->foto_portada_pos,
+        ], 200);
+    }
+
+    /**
+     * Eliminar foto de portada: vuelve el fondo verde por defecto
+     * DELETE /perfil/foto-portada
+     */
+    public function deleteCoverPhoto()
+    {
+        if (!$this->portadaDisponible()) {
+            return response()->json(['message' => 'La foto de portada aún no está disponible.'], 503);
+        }
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $profile = $user->profile;
+
+        if (!$profile || !$profile->foto_portada) {
+            return response()->json(['message' => 'No hay foto de portada para eliminar.'], 400);
+        }
+
+        Storage::disk(config('filesystems.media_disk', 'public'))->delete($profile->foto_portada);
+        $profile->update(['foto_portada' => null, 'foto_portada_pos' => 50]);
+
+        return response()->json(['message' => 'Foto de portada eliminada'], 200);
     }
 
     /**
@@ -359,7 +453,8 @@ class UserProfileController extends Controller
                 'genero' => $user->profile && $user->profile->show_genero ? $user->profile->genero : null,
                 'ubicacion' => $user->profile && $user->profile->show_ubicacion ? $user->profile->ubicacion : null,
                 'website' => $user->profile && $user->profile->show_website ? $user->profile->website : null,
-                'foto_portada' => $user->profile->foto_portada ? config('app.url') . '/media/file?path=' . $user->profile->foto_portada : null,
+                'foto_portada' => self::urlPortada($user->profile),
+                'foto_portada_pos' => $user->profile?->foto_portada_pos ?? 50,
                 'sentimental_status' => $user->profile && $user->profile->show_sentimental && $user->profile->estado_sentimental ? ['status' => $user->profile->estado_sentimental] : null,
                 'actividad_extracurricular' => $user->profile && $user->profile->show_actividad && $user->profile->actividadExtracurricular 
                     ? [

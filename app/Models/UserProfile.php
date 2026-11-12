@@ -19,6 +19,8 @@ class UserProfile extends Model
         'genero',
         'ubicacion',
         'website',
+        'foto_portada',
+        'foto_portada_pos',
         'show_name',           
         'show_username',       
         'show_matricula',      
@@ -37,6 +39,7 @@ class UserProfile extends Model
  
     protected $casts = [
         'birthday' => 'date',
+        'foto_portada_pos' => 'integer',
         'show_name' => 'boolean',        
         'show_username' => 'boolean',    
         'show_matricula' => 'boolean',   

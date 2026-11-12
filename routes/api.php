@@ -115,7 +115,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/perfil', [UserProfileController::class, 'update']);
     Route::post('/perfil/foto', [UserProfileController::class, 'updateFoto']);
 
-    //Route::post('/perfil/foto-portada', [UserProfileController::class, 'updateCoverPhoto']);
+    // Foto de portada (banner del perfil)
+    Route::post('/perfil/foto-portada', [UserProfileController::class, 'updateCoverPhoto']);
+    Route::put('/perfil/foto-portada/posicion', [UserProfileController::class, 'updateCoverPosition']);
+    Route::delete('/perfil/foto-portada', [UserProfileController::class, 'deleteCoverPhoto']);
     Route::get('/perfil/{username}', [UserProfileController::class, 'showByUsername']);
     Route::delete('/user/photo', [UserProfileController::class, 'deleteFoto']);
 

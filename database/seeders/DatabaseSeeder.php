@@ -24,7 +24,6 @@ class DatabaseSeeder extends Seeder
             HobbiesSeeder::class,
             MarketplaceCategorySeeder::class,
             UtMarketCategorySeeder::class,
-            EstudiantesPruebaUtnaySeeder::class
         ]);
     }
 }
