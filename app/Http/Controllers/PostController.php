@@ -16,6 +16,32 @@ use App\Models\User;
 
 class PostController extends Controller
 {
+    /** Duración máxima de los videos en publicaciones (segundos) */
+    public const VIDEO_MAX_SEGUNDOS = 15;
+
+    /** Peso máximo del video (KB) = 50 MB */
+    public const VIDEO_MAX_KB = 51200;
+
+    /**
+     * Datos del video para el frontend, o null si la publicación no tiene video.
+     * Con R2 se da la URL pública directa (el navegador pide el video por partes y
+     * así no pasa cada petición por el backend).
+     */
+    public static function videoPayload(Post $post): ?array
+    {
+        if (!$post->video_url) return null;
+
+        $disk = config('filesystems.media_disk', 'public');
+        $url = $disk === 'public'
+            ? config('app.url') . '/media/file?path=' . $post->video_url
+            : Storage::disk($disk)->url($post->video_url);
+
+        return [
+            'url' => $url,
+            'duracion' => $post->video_duracion,
+        ];
+    }
+
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -33,7 +59,9 @@ class PostController extends Controller
             ->withCount('likes')
             ->where('posts.estado', 'activo') // las ocultas por moderación no se muestran
             ->whereHas('user', fn($q) => $q->where('rol_id', 4)->where('estado', 'activo'))
-            ->whereNotIn('user_id', $blockedIds);
+            ->whereNotIn('user_id', $blockedIds)
+            // Publicaciones "solo mi universidad" de otras UTs no se muestran
+            ->visiblePara($user);
 
         if ($filter === 'siguiendo') {
             $followingIds = DB::table('followers')->where('follower_id', $user->id)->pluck('followed_id')->toArray();
@@ -41,8 +69,15 @@ class PostController extends Controller
                 return response()->json(['data' => [], 'current_page' => 1, 'last_page' => 1, 'total' => 0], 200);
             }
             $query->whereIn('user_id', $followingIds);
+        } elseif ($filter === 'mi_universidad') {
+            $miUni = $user->universidadActualId();
+            $query->whereHas('user', fn($q) => $q->deUniversidad($miUni));
         } elseif ($filter === 'mi_carrera') {
             $query->whereHas('user', fn($q) => $q->where('carrera_id', $user->carrera_id));
+        } elseif (Post::tieneAlcance()) {
+            // 'todos' = solo lo publicado para TODAS las universidades
+            // (las "solo mi universidad" se ven en Mi Universidad / Mi Carrera / Siguiendo, aunque sean propias)
+            $query->where(fn($q) => $q->where('alcance', 'todas')->orWhereNull('alcance'));
         }
 
         $posts = $query->orderBy('created_at', 'desc')->paginate($perPage);
@@ -105,6 +140,8 @@ class PostController extends Controller
                     'id' => $i->id,
                     'url' => $baseUrl . '/media/file?path=' . $i->imagen_url
                 ])->values()->toArray(),
+                'video' => self::videoPayload($post),
+                'alcance' => $post->alcance ?? 'todas',
                 'author' => [
                     'id' => $post->user->id,
                     'nombre' => $post->user->nombre,
@@ -112,6 +149,7 @@ class PostController extends Controller
                     'username' => $post->user->username,
                     'foto' => $post->user->foto ? $baseUrl . '/media/file?path=' . $post->user->foto : null,
                     'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                    'universidad' => \App\Models\Universidad::nombreCortoDe($post->user->universidad_id),
                     'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
                     'genero' => $post->user->profile->genero ?? null,
                 ],
@@ -135,6 +173,7 @@ class PostController extends Controller
             ->whereNotIn('user_id', $blockedIds)
             ->where('id', $id)
             ->where('estado', 'activo')
+            ->visiblePara($user)
             ->firstOrFail();
 
         $userLiked = Like::where('user_id', $user->id)->where('post_id', $post->id)->exists();
@@ -182,6 +221,8 @@ class PostController extends Controller
                 'id' => $i->id,
                 'url' => $baseUrl . '/media/file?path=' . $i->imagen_url
             ])->values()->toArray(),
+                'video' => self::videoPayload($post),
+                'alcance' => $post->alcance ?? 'todas',
             'author' => [
                 'id' => $post->user->id,
                 'nombre' => $post->user->nombre,
@@ -189,6 +230,7 @@ class PostController extends Controller
                 'username' => $post->user->username,
                 'foto' => $post->user->foto ? $baseUrl . '/media/file?path=' . $post->user->foto : null,
                 'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                'universidad' => \App\Models\Universidad::nombreCortoDe($post->user->universidad_id),
                 'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
                 'genero' => $post->user->profile->genero ?? null,
             ],
@@ -208,7 +250,44 @@ class PostController extends Controller
             'texto' => 'nullable|string|max:600',
             'imagenes' => 'nullable|array|max:4',
             'imagenes.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:10240',
+            // Video corto: MP4 / MOV (iPhone) / M4V, máximo 50 MB y 15 segundos (se revisa abajo)
+            'video' => 'nullable|file|mimetypes:video/mp4,video/quicktime,video/x-m4v,video/3gpp|max:' . self::VIDEO_MAX_KB,
+            // Quién la ve: todas las universidades o solo la mía
+            'alcance' => 'nullable|in:todas,universidad',
+        ], [
+            'video.mimetypes' => 'El video debe ser MP4 o MOV.',
+            'video.max' => 'El video no debe pesar más de ' . (self::VIDEO_MAX_KB / 1024) . ' MB. Grábalo en 1080p o menos.',
+            'video.uploaded' => 'No se pudo subir el video. Verifica que no pese más de ' . (self::VIDEO_MAX_KB / 1024) . ' MB.',
         ]);
+
+        $videoFile = $request->file('video');
+        $videoDuracion = null;
+
+        if ($videoFile) {
+            if ($request->hasFile('imagenes')) {
+                return response()->json([
+                    'message' => 'Una publicación puede llevar fotos o un video, pero no ambos.',
+                    'errors' => ['video' => ['Quita las fotos o el video.']]
+                ], 422);
+            }
+
+            $videoDuracion = \App\Services\VideoDurationReader::seconds($videoFile->getRealPath());
+
+            if ($videoDuracion === null) {
+                return response()->json([
+                    'message' => 'No pudimos leer la duración del video. Usa un video MP4 o MOV grabado con tu celular.',
+                    'errors' => ['video' => ['Video no válido.']]
+                ], 422);
+            }
+
+            // Pequeño margen por redondeo de los celulares (15.4 s sigue contando como 15 s)
+            if ($videoDuracion > self::VIDEO_MAX_SEGUNDOS + 0.5) {
+                return response()->json([
+                    'message' => 'El video dura ' . number_format($videoDuracion, 1) . ' segundos. El máximo es ' . self::VIDEO_MAX_SEGUNDOS . ' segundos.',
+                    'errors' => ['video' => ['El video es demasiado largo.']]
+                ], 422);
+            }
+        }
 
         // C1: Filtro de contenido inapropiado
         if (!empty($request->texto) && ContentFilterService::containsInappropriateContent($request->texto)) {
@@ -218,21 +297,43 @@ class PostController extends Controller
             ], 422);
         }
 
-        if (empty($request->texto) && !$request->hasFile('imagenes')) {
+        if (empty($request->texto) && !$request->hasFile('imagenes') && !$videoFile) {
             return response()->json([
-                'message' => 'La publicación debe tener texto o al menos una imagen',
+                'message' => 'La publicación debe tener texto, una imagen o un video',
                 'errors' => ['texto' => ['El campo texto es obligatorio cuando no hay imágenes.']]
             ], 422);
         }
 
+        $disk = config('filesystems.media_disk', 'public');
+        $videoPath = null;
+
         DB::beginTransaction();
         
         try {
-            $post = Post::create([
+            if ($videoFile) {
+                $videoPath = $videoFile->store('posts/videos', $disk);
+                if (!$videoPath) {
+                    throw new \RuntimeException('No se pudo guardar el video');
+                }
+            }
+
+            $datosPost = [
                 'user_id' => $user->id,
                 'texto' => $request->texto,
-                'tiene_video' => false,
-            ]);
+                'tiene_video' => (bool) $videoPath,
+            ];
+            if (Post::tieneAlcance()) {
+                $datosPost['alcance'] = $request->input('alcance', 'todas');
+            }
+            // Las columnas del video solo se tocan si hay video
+            // (así publicar texto/fotos funciona aunque falte correr la migración)
+            if ($videoPath) {
+                $datosPost['video_url'] = $videoPath;
+                $datosPost['video_duracion'] = round($videoDuracion, 2);
+                $datosPost['video_tamano_mb'] = round($videoFile->getSize() / 1048576, 2);
+            }
+
+            $post = Post::create($datosPost);
 
             // RF-081: Notificar menciones en el texto
             if (!empty($request->texto)) {
@@ -285,6 +386,8 @@ class PostController extends Controller
                         'id' => $i->id,
                         'url' => $baseUrl . '/media/file?path=' . $i->imagen_url
                     ])->values()->toArray(),
+                    'video' => self::videoPayload($post),
+                    'alcance' => $post->alcance ?? 'todas',
                     'author' => [
                         'id' => $user->id,
                         'nombre' => $user->nombre,
@@ -292,6 +395,7 @@ class PostController extends Controller
                         'username' => $user->username,
                         'foto' => $user->foto ? $baseUrl . '/media/file?path=' . $user->foto : null,
                         'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                        'universidad' => \App\Models\Universidad::nombreCortoDe($user->universidad_id),
                         'show_name' => $user->profile ? (bool)$user->profile->show_name : true,
                         'genero' => $user->profile->genero ?? null,
                     ],
@@ -299,8 +403,12 @@ class PostController extends Controller
                     'can_delete' => true,
                 ]
             ], 201);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
+            // Si el video ya se subió pero la publicación falló, no dejar el archivo huérfano
+            if ($videoPath) {
+                try { Storage::disk($disk)->delete($videoPath); } catch (\Throwable $ignored) {}
+            }
             return response()->json(['message' => 'Error', 'error' => $this->safeError($e)], 500);
         }
     }
@@ -313,6 +421,9 @@ class PostController extends Controller
         foreach ($post->images as $img) {
             if ($img->imagen_url) Storage::disk(config('filesystems.media_disk', 'public'))->delete($img->imagen_url);
         }
+        if ($post->video_url) {
+            Storage::disk(config('filesystems.media_disk', 'public'))->delete($post->video_url);
+        }
         
         $post->delete();
         return response()->json(['message' => 'Eliminado'], 200);
@@ -324,6 +435,7 @@ class PostController extends Controller
         if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
         $post = Post::findOrFail($id);
+        if (!$post->esVisiblePara($user)) abort(404);
         $like = Like::where('post_id', $id)->where('user_id', $user->id)->first();
 
         if ($like) {
@@ -359,6 +471,9 @@ class PostController extends Controller
     if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
     $request->validate(['emoji' => 'required|string|in:👍,👎,❤️,😂,😮,😢,😡']);
+
+    $postVisible = Post::findOrFail($id);
+    if (!$postVisible->esVisiblePara($user)) abort(404);
 
     Log::info('🎭 React', ['user' => $user->id, 'post' => $id, 'emoji' => $request->emoji]);
     
@@ -471,6 +586,7 @@ class PostController extends Controller
         // Obtener posts del usuario
         $posts = Post::where('user_id', $userId)
             ->where('estado', 'activo')
+            ->visiblePara($currentUser) // en el perfil de alguien de otra UT no salen sus posts "solo mi universidad"
             ->withAllRelations()
             ->recent()
             ->get();
@@ -503,6 +619,7 @@ class PostController extends Controller
                     'username' => $post->user->username,
                     'foto' => $post->user->foto ? config('app.url') . '/media/file?path=' . $post->user->foto : null,
                     'carrera' => $post->user->carrera->nombre ?? 'Sin carrera',
+                    'universidad' => \App\Models\Universidad::nombreCortoDe($post->user->universidad_id),
                     'show_name' => $post->user->profile ? (bool)$post->user->profile->show_name : true,
                     'genero' => $post->user->profile->genero ?? null,
                 ],
@@ -511,6 +628,8 @@ class PostController extends Controller
                     'id' => $img->id,
                     'url' => config('app.url') . '/media/file?path=' . $img->imagen_url,
                 ]),
+                'video' => self::videoPayload($post),
+                'alcance' => $post->alcance ?? 'todas',
                 
                 'hashtags' => $post->hashtags->map(fn($tag) => [
                     'id' => $tag->id,
@@ -543,6 +662,7 @@ class PostController extends Controller
         if ($user->rol_id !== 4) return response()->json(['message' => 'No autorizado'], 403);
 
         $post = Post::findOrFail($id);
+        if (!$post->esVisiblePara($user)) abort(404);
 
         $reactions = Reaction::with(['user.profile', 'user.carrera'])
             ->where('post_id', $id)

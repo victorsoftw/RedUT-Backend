@@ -34,16 +34,9 @@ class CleanChatsCommand extends Command
         
         DB::beginTransaction();
         try {
-            // RF-153: Borrar mensajes < 48 hrs de otras UTs (no UTC)
-            $UTC_ID = 1;
-            $limiteGlobal = now()->subHours(48);
-
-            $cantidadBorrados = GlobalMessage::where('chat_type', 'universidad')
-                ->where('universidad_id', '!=', $UTC_ID)
-                ->where('created_at', '<', $limiteGlobal)
-                ->delete();
-
-            $this->info("Borrados {$cantidadBorrados} mensajes antiguos de chats de otras UTs.");
+            // RF-153 (antes): se borraban a las 48 h los chats de "otras UTs".
+            // Ahora cada universidad (UTC, UTNay, …) tiene su propio chat para sus
+            // estudiantes, así que su historial se conserva igual que el de la UTC.
 
             // RF-156: Borrar DMs si al menos uno es egresado
             $conversationsQuery = Conversation::whereHas('user1', function ($query) {
@@ -65,7 +58,10 @@ class CleanChatsCommand extends Command
             // ==== NUEVA REGLA (Gestión de Soft Deletes -> Hard Deletes) ====
             // Si un usuario desactivó su cuenta hace más de 4 meses, lo borramos de la BD permanentemente
             $limiteDesactivacion = now()->subMonths(4);
-            $usuariosBorradosPermanente = User::onlyTrashed()
+            // User no usa SoftDeletes: la desactivación voluntaria guarda estado 'inactivo' + deleted_at
+            // (antes se usaba onlyTrashed(), que no existe en User y hacía fallar TODO el mantenimiento)
+            $usuariosBorradosPermanente = User::where('estado', 'inactivo')
+                ->whereNotNull('deleted_at')
                 ->where('deleted_at', '<', $limiteDesactivacion)
                 ->get();
             
@@ -74,7 +70,7 @@ class CleanChatsCommand extends Command
             foreach ($usuariosBorradosPermanente as $usuarioFantasma) {
                 // Al ejecutar forceDelete, TODA la DB hace cascada: se borran sus posts, likes, y DMs.
                 // En GlobalMessages el user_id pasará a NULL y será un "egresado anónimo".
-                $usuarioFantasma->forceDelete();
+                $usuarioFantasma->delete();
             }
 
             $this->info("Se purgaron {$cantidadUsuariosBorrados} cuentas permanentemente por inactividad (+4 meses).");

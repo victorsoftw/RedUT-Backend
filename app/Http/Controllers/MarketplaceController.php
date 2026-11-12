@@ -24,8 +24,12 @@ class MarketplaceController extends Controller
         $userId = Auth::id();
         $blockedIds = auth()->user()->getBlockedUserIds();
 
+        $miUni = auth()->user()->universidadActualId();
+
+        // Marketplace solo de la universidad del estudiante
         $query = MarketplaceProduct::available()->with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category'])
-            ->whereNotIn('user_id', $blockedIds);
+            ->whereNotIn('user_id', $blockedIds)
+            ->whereHas('user', fn($q) => $q->deUniversidad($miUni));
 
         // Filtrar por categoría
         if ($request->has('category_id') && $request->category_id != '') {
@@ -104,8 +108,10 @@ class MarketplaceController extends Controller
     {
         $userId = Auth::id();
         $blockedIds = auth()->user()->getBlockedUserIds();
+        $miUni = auth()->user()->universidadActualId();
         $product = MarketplaceProduct::with(['user:id,nombre,apellidos,username,foto,carrera_id', 'user.carrera', 'images', 'category', 'questions.user', 'reviews.user'])
             ->whereNotIn('user_id', $blockedIds)
+            ->whereHas('user', fn($q) => $q->deUniversidad($miUni)) // solo de su universidad
             ->findOrFail($id);
 
         // Si no es el autor registrar vista (prevenir spam básico)

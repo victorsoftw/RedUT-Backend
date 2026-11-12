@@ -44,6 +44,9 @@ class AdminPostController extends Controller
 
         $posts = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
+        // Video (si tiene) con su URL lista para reproducir en el panel
+        $posts->getCollection()->each(fn($p) => $p->setAttribute('video', PostController::videoPayload($p)));
+
         return response()->json([
             'success' => true,
             'data' => $posts
@@ -69,6 +72,8 @@ class AdminPostController extends Controller
         if (!$post) {
             return response()->json(['success' => false, 'message' => 'Publicación no encontrada'], 404);
         }
+
+        $post->setAttribute('video', PostController::videoPayload($post));
 
         return response()->json([
             'success' => true,
@@ -154,6 +159,14 @@ class AdminPostController extends Controller
                 } catch (\Throwable $e) {
                     report($e);
                 }
+            }
+        }
+
+        if ($post->video_url) {
+            try {
+                Storage::disk($disk)->delete($post->video_url);
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
 

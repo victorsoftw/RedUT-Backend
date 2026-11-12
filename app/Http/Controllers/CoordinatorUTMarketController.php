@@ -223,8 +223,11 @@ class CoordinatorUTMarketController extends Controller
      */
     public function publicIndex(Request $request)
     {
+        // MercadoUT: solo productos publicados por la universidad del estudiante
+        $miUni = Auth::user()->universidadActualId();
         $query = UtProduct::with(['images', 'createdBy', 'categoria'])
-            ->where('estado', 'disponible');
+            ->where('estado', 'disponible')
+            ->whereHas('createdBy', fn($q) => $q->deUniversidad($miUni));
 
         if ($request->filled('categoria_id')) {
             $query->where('categoria_id', $request->categoria_id);
@@ -243,7 +246,10 @@ class CoordinatorUTMarketController extends Controller
      */
     public function publicShow($id)
     {
-        $product = UtProduct::with(['images', 'createdBy', 'categoria'])->findOrFail($id);
+        $miUni = Auth::user()->universidadActualId();
+        $product = UtProduct::with(['images', 'createdBy', 'categoria'])
+            ->whereHas('createdBy', fn($q) => $q->deUniversidad($miUni))
+            ->findOrFail($id);
         $product->increment('vistas');
 
         $questions = UtProductQuestion::with('user')

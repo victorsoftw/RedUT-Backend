@@ -25,6 +25,57 @@ class AuthController extends Controller
     // ============================================================
 
     /**
+     * Detecta los datos del estudiante a partir de su correo institucional
+     * (universidad, carrera, nivel, graduación) para mostrarlos en el registro
+     * mientras escribe. No crea nada ni envía correos.
+     * Sirve para todas las universidades: el formato lo decide el backend.
+     */
+    public function detectarCorreo(Request $request, UserRegistrationService $userRegistration)
+    {
+        $request->validate([
+            'email'        => 'required|string|max:120',
+            'anio_ingreso' => 'nullable|integer',
+            'carrera_id'   => 'nullable|integer',
+        ]);
+
+        try {
+            $data = $userRegistration->validateAndExtractData([
+                'email'        => $request->email,
+                'nombre'       => '',
+                'anio_ingreso' => $request->anio_ingreso,
+                'carrera_id'   => $request->carrera_id,
+            ]);
+        } catch (\App\Exceptions\RegistroRequiereDatosException $e) {
+            // Correo válido, pero el estudiante debe elegir año y/o carrera (UTNay)
+            return response()->json([
+                'valid'    => true,
+                'completo' => false,
+                'requiere' => $e->requiere,
+                'opciones' => $e->opciones,
+                'preview'  => $e->parcial,
+                'message'  => $e->getMessage(),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['valid' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'completo' => true,
+            'preview' => [
+                'universidad'  => $data['_universidad_nombre'] ?? null,
+                'direccion'    => $data['_direccion_nombre'] ?? null,
+                'carrera'      => $data['_carrera_nombre'] ?? null,
+                'nivel'        => $data['_nivel'] ?? null,
+                'anio_ingreso' => $data['anio_ingreso'] ?? null,
+                'tipo_plan'    => $data['_tipo_plan'] ?? null,
+                'cuatrimestre' => $data['_cuatrimestre_actual'] ?? null,
+                'graduacion'   => $data['_fecha_graduacion_formato'] ?? null,
+            ],
+        ]);
+    }
+
+    /**
      * PASO 1 DEL REGISTRO:
      * Valida el correo institucional, extrae la info del estudiante
      * y la guarda en caché. Envía email con enlace de verificación.
@@ -59,9 +110,13 @@ class AuthController extends Controller
         // Validar correo y extraer datos SIN guardar en BD (RF-010)
         try {
             $userData = $userRegistration->validateAndExtractData([
-                'nombre'   => $request->nombre,
-                'email'    => $email,
-                'password' => $request->password,
+                'nombre'       => $request->nombre,
+                'email'        => $email,
+                'password'     => $request->password,
+                // Solo se usan en universidades cuyo correo no trae año/carrera (UTNay);
+                // en la UTC siempre se toman del correo.
+                'anio_ingreso' => $request->input('anio_ingreso'),
+                'carrera_id'   => $request->input('carrera_id'),
             ]);
         } catch (\Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -827,6 +882,7 @@ class AuthController extends Controller
             'carrera'                   => $user->carrera?->nombre,
             'universidad_id'            => $user->universidad_id,
             'universidad'               => $user->universidad?->nombre,
+            'universidad_corto'         => $user->universidad?->nombre_corto ?? 'UTC',
             'direccion_academica_id'    => $user->direccion_academica_id,
             'direccion'                 => $user->direccionAcademica?->nombre,
             'nivel_actual'              => $user->nivel_actual,

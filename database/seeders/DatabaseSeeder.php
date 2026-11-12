@@ -18,11 +18,13 @@ class DatabaseSeeder extends Seeder
             NivelesEstudioSeeder::class,
             CarrerasSeeder::class,
             CarreraPrefijosMatriculaSeeder::class,
+            UtnaySeeder::class,           // UT de Nayarit (universidad, dirección, carreras y prefijos)
             AdminSeeder::class,
             ExtracurricularesSeeder::class,
             HobbiesSeeder::class,
             MarketplaceCategorySeeder::class,
             UtMarketCategorySeeder::class,
+            EstudiantesPruebaUtnaySeeder::class
         ]);
     }
 }

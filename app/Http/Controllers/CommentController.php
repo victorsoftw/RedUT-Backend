@@ -22,6 +22,12 @@ class CommentController extends Controller
             return response()->json(['comments' => [], 'message' => 'No autorizado'], 403);
         }
 
+        // La publicación debe ser visible para este estudiante (alcance por universidad)
+        $postVisible = Post::find($postId);
+        if (!$postVisible || !$postVisible->esVisiblePara($user)) {
+            return response()->json(['message' => 'Publicación no encontrada'], 404);
+        }
+
         $blockedIds = $user->getBlockedUserIds();
 
         $comments = Comment::where('post_id', $postId)
@@ -112,6 +118,12 @@ class CommentController extends Controller
 
         if ($user->rol_id !== 4) {
             return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // La publicación debe ser visible para este estudiante (alcance por universidad)
+        $postVisible = Post::find($postId);
+        if (!$postVisible || !$postVisible->esVisiblePara($user)) {
+            return response()->json(['message' => 'Publicación no encontrada'], 404);
         }
 
         $request->validate(['contenido' => 'required|string|max:500']);
@@ -241,6 +253,12 @@ class CommentController extends Controller
 
         if ($user->rol_id !== 4) {
             return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // La publicación debe ser visible para este estudiante (alcance por universidad)
+        $postVisible = Post::find($postId);
+        if (!$postVisible || !$postVisible->esVisiblePara($user)) {
+            return response()->json(['message' => 'Publicación no encontrada'], 404);
         }
 
         $request->validate(['contenido' => 'required|string|max:500']);

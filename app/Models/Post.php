@@ -13,14 +13,17 @@ class Post extends Model
     protected $fillable = [
     'user_id',
     'texto',
+    'tiene_video',
+    'alcance',
     'video_url',
     'video_duracion',
     'video_tamano_mb',
     ];
 
     protected $casts = [
-        'video_duracion' => 'integer',
-        'video_tamano_mb' => 'decimal:2',
+        'tiene_video' => 'boolean',
+        'video_duracion' => 'float',
+        'video_tamano_mb' => 'float',
     ];
 
     protected static function booted()
@@ -141,6 +144,37 @@ class Post extends Model
     /**
      * Scope: Posts con todas las relaciones cargadas
      */
+    /** ¿Ya existe la columna alcance? (por si aún no se corre la migración en local) */
+    public static function tieneAlcance(): bool
+    {
+        static $tiene = null;
+        return $tiene ??= \Illuminate\Support\Facades\Schema::hasColumn('posts', 'alcance');
+    }
+
+    /**
+     * Solo las publicaciones que $viewer puede ver:
+     * las de alcance 'todas' + las de 'universidad' de SU misma universidad.
+     */
+    public function scopeVisiblePara($query, User $viewer)
+    {
+        if (!self::tieneAlcance()) return $query;
+
+        $miUni = $viewer->universidadActualId();
+        return $query->where(function ($q) use ($miUni) {
+            $q->where('alcance', '!=', 'universidad')
+              ->orWhereNull('alcance')
+              ->orWhereHas('user', fn($u) => $u->deUniversidad($miUni));
+        });
+    }
+
+    /** ¿$viewer puede ver esta publicación? */
+    public function esVisiblePara(User $viewer): bool
+    {
+        if (!self::tieneAlcance() || $this->alcance !== 'universidad') return true;
+        $autor = $this->relationLoaded('user') ? $this->user : $this->user()->first();
+        return $autor && $autor->universidadActualId() === $viewer->universidadActualId();
+    }
+
     public function scopeWithAllRelations($query)
     {
         return $query->with([

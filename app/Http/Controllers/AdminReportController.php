@@ -60,9 +60,7 @@ class AdminReportController extends Controller
         $report = Report::with([
             'reporter.profile',
             'reportedUser.profile',
-            'post' => function ($q) {
-                $q->withTrashed();
-            },
+            'post', // Post no usa SoftDeletes (se borra de verdad); withTrashed() aquí causaba error 500
             'comment' => function ($q) {
                 $q->withTrashed();
             },

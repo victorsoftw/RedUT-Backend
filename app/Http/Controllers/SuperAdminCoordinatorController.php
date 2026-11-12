@@ -22,7 +22,7 @@ class SuperAdminCoordinatorController extends Controller
     public function index(Request $request)
     {
         $query = User::where('rol_id', 3) // 3 = Coordinador
-            ->with(['carrera', 'tokens' => function ($q) {
+            ->with(['carrera', 'universidad:id,nombre,nombre_corto', 'tokens' => function ($q) {
                 $q->latest()->limit(1);
             }]);
 
@@ -42,7 +42,13 @@ class SuperAdminCoordinatorController extends Controller
 
         $coordinators = $query->orderBy('created_at', 'desc')->paginate(15);
 
-        return response()->json(['success' => true, 'data' => $coordinators]);
+        return response()->json([
+            'success' => true,
+            'data' => $coordinators,
+            // Para elegir de qué universidad es cada coordinador (sus noticias, eventos y MercadoUT
+            // solo los ven los estudiantes de esa universidad)
+            'universidades' => \App\Models\Universidad::orderBy('id')->get(['id', 'nombre', 'nombre_corto']),
+        ]);
     }
 
     /**
@@ -57,7 +63,10 @@ class SuperAdminCoordinatorController extends Controller
             'username'   => 'sometimes|string|max:255|unique:users,username',
             'password'   => 'required|string|min:8|confirmed',
             'carrera_id' => 'sometimes|nullable|exists:carreras,id',
+            'universidad_id' => 'sometimes|nullable|exists:universidades,id',
         ]);
+
+        $validated['universidad_id'] = $validated['universidad_id'] ?? 1; // UTC por defecto
 
         // Generar username si no se proporcionó
         if (empty($validated['username'])) {
@@ -109,6 +118,7 @@ class SuperAdminCoordinatorController extends Controller
             'nombre'    => 'sometimes|string|max:255',
             'apellidos' => 'sometimes|string|max:255',
             'email'     => 'sometimes|email|unique:users,email,' . $id,
+            'universidad_id' => 'sometimes|nullable|exists:universidades,id',
         ]);
 
         $coordinator->update($validated);

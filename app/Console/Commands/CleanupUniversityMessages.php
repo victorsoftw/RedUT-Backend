@@ -14,16 +14,9 @@ class CleanupUniversityMessages extends Command
     {
         $this->info('🧹 Iniciando limpieza de mensajes universitarios...');
 
-        $UTC_ID = 1; // ID de UTC en la BD
-        $fortyEightHoursAgo = now()->subHours(48);
-
-        // Eliminar mensajes de otras UTs >48h
-        $deleted = GlobalMessage::where('chat_type', 'universidad')
-            ->where('universidad_id', '!=', $UTC_ID)
-            ->where('created_at', '<', $fortyEightHoursAgo)
-            ->forceDelete();
-
-        $this->info(" Eliminados {$deleted} mensajes de otras universidades");
+        // Ya no se borra nada: cada universidad tiene su propio chat permanente
+        // (antes se borraban a las 48 h los mensajes de universidades distintas a la UTC).
+        $this->info('Sin cambios: los chats de cada universidad se conservan.');
 
         return 0;
     }

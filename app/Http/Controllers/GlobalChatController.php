@@ -29,6 +29,8 @@ class GlobalChatController extends Controller
                     'foto' => $msg->is_anonymous ? null : ($msg->user?->foto ? $baseUrl . '/media/file?path=' . $msg->user->foto : null),
                     'is_deleted' => $msg->is_anonymous ? false : $msg->isUserDeleted(),
                     'is_egresado' => $msg->is_anonymous ? false : $msg->is_egresado,
+                    // En el chat general (todas las UTs) se muestra de qué universidad es
+                    'universidad' => $msg->is_anonymous ? null : ($msg->user ? \App\Models\Universidad::nombreCortoDe($msg->user->universidad_id) : null),
                 ],
                 'reply_to' => $msg->replyTo ? [
                     'id' => $msg->replyTo->id,
@@ -44,6 +46,9 @@ class GlobalChatController extends Controller
                 'user_reacted' => $msg->hasReactionFrom($userId),
                 'user_reaction' => $msg->getUserReaction($userId)?->emoji,
                 'is_mine' => !$msg->is_anonymous && $msg->user_id === $userId,
+                // El frontend usa 'utc' para el chat de su universidad y 'global' para el nacional
+                'scope' => $msg->chat_type === 'global' ? 'global' : 'utc',
+                'universidad_id' => $msg->universidad_id,
                 'created_at' => $msg->created_at->toISOString(),
                 'created_at_full' => $msg->created_at->format('d/m/Y H:i'),
             ];
@@ -67,7 +72,7 @@ class GlobalChatController extends Controller
             $query->where('id', '<', $beforeId);
         }
 
-        $messages = $query->with(['user:id,nombre,username,foto,estado', 'replyTo', 'reactions'])
+        $messages = $query->with(['user:id,nombre,username,foto,estado,universidad_id', 'replyTo', 'reactions'])
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get()
@@ -79,15 +84,16 @@ class GlobalChatController extends Controller
     }
 
     /**
-     * RF-147: Historial infinito de Chat UTC
+     * RF-147: Historial infinito del chat de MI universidad
+     * (la ruta se llama /utc por compatibilidad; cada estudiante ve el chat de su propia UT)
      */
     public function fetchUTC(Request $request)
     {
         $limit = $request->input('limit', 50);
         $beforeId = $request->input('before_id'); 
-        $UTC_ID = 1;
 
         $user = Auth::user();
+        $UTC_ID = $user->universidad_id ?? 1;
         $blockedIds = $user ? $user->getBlockedUserIds() : [];
 
         $query = GlobalMessage::where('universidad_id', $UTC_ID)->notModerated()
@@ -96,7 +102,7 @@ class GlobalChatController extends Controller
             $query->where('id', '<', $beforeId);
         }
 
-        $messages = $query->with(['user:id,nombre,username,foto,estado', 'replyTo', 'reactions'])
+        $messages = $query->with(['user:id,nombre,username,foto,estado,universidad_id', 'replyTo', 'reactions'])
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get()
@@ -131,7 +137,7 @@ class GlobalChatController extends Controller
             $query->where('id', '<', $beforeId);
         }
 
-        $messages = $query->with(['user:id,nombre,username,foto,estado', 'replyTo', 'reactions'])
+        $messages = $query->with(['user:id,nombre,username,foto,estado,universidad_id', 'replyTo', 'reactions'])
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get()
@@ -150,7 +156,7 @@ class GlobalChatController extends Controller
         $request->validate([
             'contenido' => 'required|string|max:500',
             'chat_type' => 'required|in:universidad,global',
-            'universidad_id' => 'required_if:chat_type,universidad|exists:universidades,id',
+            'universidad_id' => 'nullable|exists:universidades,id',
             'reply_to_message_id' => 'nullable|exists:global_messages,id',
         ]);
 
@@ -162,24 +168,27 @@ class GlobalChatController extends Controller
             return response()->json(['error' => 'Contenido inapropiado detectado. Por favor, cuida el lenguaje en el chat.'], 422);
         }
 
+        // El chat universitario siempre es el de la universidad del estudiante
+        $universidadId = $request->chat_type === 'universidad' ? ($user->universidad_id ?? 1) : null;
+
         $message = GlobalMessage::create([
             'user_id' => $user->id,
             'user_nombre' => $user->nombre, // RF-154 fallback guardado
             'user_username' => $user->username, // RF-154 fallback guardado
             'chat_type' => $request->chat_type,
-            'universidad_id' => $request->universidad_id,
+            'universidad_id' => $universidadId,
             'contenido' => $contenido,
             'is_anonymous' => false,
             'reply_to_message_id' => $request->reply_to_message_id,
         ]);
 
-        $message->load(['user:id,nombre,username,foto,estado', 'replyTo']);
+        $message->load(['user:id,nombre,username,foto,estado,universidad_id', 'replyTo']);
         
         $col = collect([$message]);
         $formattedM = $this->formatMessages($col, $user->id, config('app.url'))->first();
 
         // RF-142: Broadcasting a Laravel Reverb WebSockets
-        $channel = $request->chat_type === 'global' ? 'chat.global' : 'chat.universidad.' . $request->universidad_id;
+        $channel = $request->chat_type === 'global' ? 'chat.global' : 'chat.universidad.' . $universidadId;
         broadcast(new GlobalMessageSent($formattedM, $channel))->toOthers();
 
         return response()->json(['message' => $formattedM], 201);
@@ -193,11 +202,12 @@ class GlobalChatController extends Controller
         $request->validate([
             'contenido' => 'required|string|max:500',
             'chat_type' => 'required|in:universidad,global',
-            'universidad_id' => 'required_if:chat_type,universidad|exists:universidades,id',
+            'universidad_id' => 'nullable|exists:universidades,id',
             'reply_to_message_id' => 'nullable|exists:global_messages,id',
         ]);
 
         $userId = Auth::id();
+        $universidadId = $request->chat_type === 'universidad' ? (Auth::user()->universidad_id ?? 1) : null;
 
         if (!GlobalMessageQuota::canSendAnonymousToday($userId, $request->chat_type)) {
             return response()->json(['error' => 'Ya enviaste tu mensaje anónimo de hoy en este canal.'], 429);
@@ -212,7 +222,7 @@ class GlobalChatController extends Controller
         $message = GlobalMessage::create([
             'user_id' => $userId, 
             'chat_type' => $request->chat_type,
-            'universidad_id' => $request->universidad_id,
+            'universidad_id' => $universidadId,
             'contenido' => $contenido,
             'is_anonymous' => true,
             'reply_to_message_id' => $request->reply_to_message_id,
@@ -226,7 +236,7 @@ class GlobalChatController extends Controller
         $formattedM = $this->formatMessages($col, $userId, config('app.url'))->first();
 
         // RF-142: Broadcasting
-        $channel = $request->chat_type === 'global' ? 'chat.global' : 'chat.universidad.' . $request->universidad_id;
+        $channel = $request->chat_type === 'global' ? 'chat.global' : 'chat.universidad.' . $universidadId;
         broadcast(new GlobalMessageSent($formattedM, $channel))->toOthers();
 
         return response()->json([

@@ -152,6 +152,26 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * ID de la universidad del usuario. Las cuentas sin universidad
+     * (admins y coordinadores antiguos) pertenecen a la UTC (id 1).
+     */
+    public function universidadActualId(): int
+    {
+        return (int) ($this->universidad_id ?: 1);
+    }
+
+    /**
+     * Usuarios de una universidad (los que no tienen universidad cuentan como UTC).
+     * Uso: User::deUniversidad($id)  o  whereHas('user', fn($q) => $q->deUniversidad($id))
+     */
+    public function scopeDeUniversidad($query, int $universidadId)
+    {
+        return $universidadId === 1
+            ? $query->where(fn($q) => $q->where('universidad_id', 1)->orWhereNull('universidad_id'))
+            : $query->where('universidad_id', $universidadId);
+    }
+
+    /**
      * Dirección académica del usuario
      */
     public function direccionAcademica()

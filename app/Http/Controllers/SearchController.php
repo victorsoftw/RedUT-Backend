@@ -90,6 +90,7 @@ class SearchController extends Controller
 
         $posts = Post::where('texto', 'LIKE', "%{$query}%")
             ->where('estado', 'activo')
+            ->visiblePara(Auth::user())
             ->whereNotIn('user_id', $blockedIds)
             ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'images', 'reactions', 'comments'])
             ->orderBy('created_at', 'desc')
@@ -190,6 +191,7 @@ class SearchController extends Controller
             }
         })
         ->available()
+        ->whereHas('user', fn($q) => $q->deUniversidad(Auth::user()->universidadActualId())) // Marketplace de su universidad
         ->with(['user:id,nombre,username,foto,carrera_id', 'user.carrera', 'category', 'images'])
         ->orderBy('created_at', 'desc')
         ->limit(20)

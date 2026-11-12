@@ -235,7 +235,10 @@ class AdminUserController extends Controller
     }
 
     /**
-     * Eliminar usuario (soft delete)
+     * Eliminar usuario → pasa a la papelera (estado 'baja').
+     * El modelo User no usa SoftDeletes (la columna deleted_at se usa para la
+     * desactivación voluntaria de 4 meses), así que la papelera se maneja con el estado:
+     * no puede iniciar sesión y no aparece para los estudiantes. Se puede restaurar.
      */
     public function destroy(Request $request, $id)
     {
@@ -253,7 +256,9 @@ class AdminUserController extends Controller
                 ], 403);
             }
             
-            $user->delete();
+            $user->estado = 'baja';
+            $user->save();
+            $user->tokens()->delete(); // cerrar sus sesiones
             
             // Registrar actividad
             UserActivity::create([
@@ -283,11 +288,12 @@ class AdminUserController extends Controller
     public function restore(Request $request, $id)
     {
         try {
-            $user = User::withTrashed()->findOrFail($id);
+            $user = User::where('estado', 'baja')->findOrFail($id);
             if ($denied = $this->denyIfProtected($request, $user)) {
                 return $denied;
             }
-            $user->restore();
+            $user->estado = 'activo';
+            $user->save();
             
             // Registrar actividad
             UserActivity::create([
@@ -439,9 +445,10 @@ class AdminUserController extends Controller
         try {
             $perPage = $request->get('per_page', 15);
             
-            $users = User::onlyTrashed()
+            // Papelera = usuarios dados de baja por un administrador
+            $users = User::where('estado', 'baja')
                 ->with(['carrera', 'rol'])
-                ->orderBy('deleted_at', 'desc')
+                ->orderBy('updated_at', 'desc')
                 ->paginate($perPage);
             
             return response()->json([
@@ -471,7 +478,7 @@ class AdminUserController extends Controller
         }
 
         try {
-            $user = User::withTrashed()->findOrFail($id);
+            $user = User::findOrFail($id);
             if ($denied = $this->denyIfProtected($request, $user)) {
                 return $denied;
             }

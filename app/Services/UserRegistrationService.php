@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use App\Exceptions\RegistroRequiereDatosException;
 
 class UserRegistrationService
 {
@@ -33,6 +34,9 @@ class UserRegistrationService
         'agro' => 'ing_agrobio',
         'procesos' => 'ing_procesos',
         'acuicultura' => 'ing_acuicultura',
+
+        // UT de Nayarit: sus programas ya llevan el nombre de Ing/Lic desde el
+        // primer cuatrimestre, así que no necesitan mapeo.
     ];
 
     // ============================================================
@@ -55,61 +59,103 @@ class UserRegistrationService
         $nombre = trim($data['nombre'] ?? '');
 
         // ============================================
-        // 1. VALIDAR DOMINIO DE LA UNIVERSIDAD
+        // 1. IDENTIFICAR LA UNIVERSIDAD POR EL DOMINIO
         // ============================================
-        $dominio = substr(strrchr($email, "@"), 1);
-
-        // Validación específica para UT de la Costa
-        if ($dominio !== 'utdelacosta.edu.mx') {
-            throw new \Exception('Solo se permiten correos institucionales de @utdelacosta.edu.mx');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new \Exception('Escribe un correo válido.');
         }
 
+        $dominio = substr(strrchr($email, "@"), 1);
         $universidad = Universidad::where('dominio', $dominio)->first();
 
         if (!$universidad) {
-            throw new \Exception('El correo no pertenece a una universidad autorizada.');
+            $aceptados = Universidad::all()
+                ->filter(fn($u) => $u->registro_abierto !== false)
+                ->map(fn($u) => '@' . $u->dominio)->implode(', ');
+            throw new \Exception('Solo se aceptan correos institucionales de las universidades de RedUT: ' . $aceptados . '.');
+        }
+
+        // Solo se cierra si está apagado a propósito (false). Si la columna aún no existe
+        // (falta correr la migración) el registro sigue abierto como siempre.
+        if ($universidad->registro_abierto === false) {
+            throw new \Exception('El registro para estudiantes de la ' . $universidad->nombre . ' abrirá muy pronto.');
         }
 
         // ============================================
-        // 2. VALIDAR FORMATO DE MATRÍCULA
+        // 2. LEER EL CORREO SEGÚN EL FORMATO DE CADA UNIVERSIDAD
+        //    (prefijo de carrera, año de ingreso y matrícula)
         // ============================================
-        $userPart = explode('@', $email)[0]; // Ej: al05-023-0323
+        $userPart = explode('@', $email)[0]; // Ej: al05-023-0323  |  pa-320046
 
-        if (!preg_match('/^al\d{2}-\d{3}-\d{4}$/i', $userPart)) {
-            throw new \Exception('Formato de matrícula inválido. Debe ser: al00-000-0000@utdelacosta.edu.mx');
+        if ($universidad->patron_matricula && !preg_match($universidad->patron_matricula, $userPart)) {
+            $ejemplo = $universidad->ejemplo_correo ? ' Ejemplo: ' . $universidad->ejemplo_correo : '';
+            throw new \Exception('El formato del correo no corresponde a un correo de estudiante de la ' . $universidad->nombre . '.' . $ejemplo);
         }
 
-        if (!preg_match($universidad->patron_matricula, $userPart)) {
-            throw new \Exception('Formato de matrícula no válido para esta universidad.');
-        }
+        ['prefijo' => $prefijo, 'anio' => $anioIngreso, 'matricula' => $matricula] = $this->leerCorreo($universidad, $userPart);
 
         // ============================================
-        // 3. OBTENER PREFIJO Y CARRERA BASE (TSU)
+        // 3. CARRERA (por el prefijo del correo, o elegida por el estudiante
+        //    en universidades cuyo correo no la identifica)
         // ============================================
-        $prefijo = substr($userPart, 0, $universidad->longitud_prefijo); // Ej: al05
-
         $carreraPrefijo = CarreraPrefijoMatricula::with('carrera.direccionAcademica', 'carrera.nivelEstudio')
             ->where('universidad_id', $universidad->id)
             ->where('prefijo', $prefijo)
             ->first();
 
-        if (!$carreraPrefijo) {
-            throw new \Exception('Código de carrera no reconocido: "' . $prefijo . '". Verifica tu correo.');
+        $carreraBase = $carreraPrefijo?->carrera;
+        $requiere = [];
+
+        if (!$carreraBase) {
+            if ($anioIngreso) {
+                // Si el correo trae el año (UTC), su prefijo de carrera SIEMPRE debe existir
+                throw new \Exception('Tu carrera todavía no está disponible en RedUT (código "' . $prefijo . '"). Verifica tu correo.');
+            }
+
+            $elegida = !empty($data['carrera_id'])
+                ? $this->carrerasSeleccionables($universidad)->firstWhere('id', (int) $data['carrera_id'])
+                : null;
+
+            if ($elegida) {
+                $carreraBase = Carrera::with('direccionAcademica', 'nivelEstudio')->find($elegida->id);
+            } else {
+                $requiere[] = 'carrera_id';
+            }
         }
 
         // ============================================
-        // 4. CALCULAR AÑO DE INGRESO
+        // 4. AÑO DE INGRESO (del correo, o elegido por el estudiante)
         // ============================================
-        // Extraer los últimos 4 dígitos: al05-023-0323 → 0323 → año 23 = 2023
-        preg_match('/(\d{4})$/', $userPart, $m);
-        $ultimosCuatroDigitos = $m[1] ?? null;
-
-        if (!$ultimosCuatroDigitos) {
-            throw new \Exception('No se pudo determinar tu año de ingreso desde la matrícula.');
+        // El correo no trae el año (UTNay) → lo elige el estudiante
+        if (!$anioIngreso) {
+            $anioElegido = (int) ($data['anio_ingreso'] ?? 0);
+            if (in_array($anioElegido, $this->aniosIngresoValidos(), true)) {
+                $anioIngreso = $anioElegido;
+            } else {
+                $requiere[] = 'anio_ingreso';
+            }
         }
 
-        $anioCorto = substr($ultimosCuatroDigitos, 2, 2); // Ej: "23"
-        $anioIngreso = 2000 + intval($anioCorto);          // 2023
+        if ($requiere) {
+            throw new RegistroRequiereDatosException(
+                $requiere,
+                [
+                    'anios'    => $this->aniosIngresoValidos(),
+                    'carreras' => in_array('carrera_id', $requiere)
+                        ? $this->carrerasSeleccionables($universidad)->map(fn($c) => ['id' => $c->id, 'nombre' => $c->nombre])->values()->all()
+                        : [],
+                ],
+                [
+                    'universidad' => $universidad->nombre,
+                    'carrera'     => $carreraBase?->nombre,
+                    'direccion'   => $carreraBase?->direccionAcademica?->nombre,
+                ]
+            );
+        }
+
+        if (!$anioIngreso) {
+            throw new \Exception('No se pudo determinar tu año de ingreso desde el correo.');
+        }
 
         // ============================================
         // 5. CALCULAR FECHAS ACADÉMICAS
@@ -121,6 +167,14 @@ class UserRegistrationService
         // Plan nuevo (>=2024): 3 años 4 meses = 40 meses | Plan antiguo: 3 años 8 meses = 44 meses
         $mesesLimite = $anioIngreso >= 2024 ? 40 : 44;
         $tipoPlan = $anioIngreso >= 2024 ? 'Nuevo (3 años 4 meses)' : 'Antiguo (3 años 8 meses)';
+
+        // Programas que solo son TSU (sin continuidad a Ing/Lic), p. ej. TSU en Inteligencia Artificial (UTNay)
+        $esSoloTsu = strtolower($carreraBase->nivelEstudio->nombre ?? '') === 'tsu'
+            && !isset($this->mapeoCarreras[$carreraBase->codigo]);
+        if ($esSoloTsu) {
+            $mesesLimite = 24;
+            $tipoPlan = 'TSU (2 años)';
+        }
 
         // ============================================
         // 6. VERIFICAR SI YA EGRESÓ
@@ -137,7 +191,6 @@ class UserRegistrationService
         // ============================================
         // 7. DETERMINAR NIVEL ACADÉMICO ACTUAL (TSU o ING)
         // ============================================
-        $carreraBase = $carreraPrefijo->carrera;
         $carreraId = $carreraBase->id;
         $nivel = 'TSU'; // Por defecto
 
@@ -169,7 +222,9 @@ class UserRegistrationService
                     ]);
                 }
             } else {
-                $nivel = 'Ingeniería';
+                // Programa con nombre de Ing/Lic desde el inicio (UTNay) o sin continuidad
+                $nivelBase = strtolower($carreraBase->nivelEstudio->nombre ?? '');
+                $nivel = $nivelBase === 'licenciatura' ? 'Licenciatura' : ($nivelBase === 'tsu' ? 'TSU' : 'Ingeniería');
             }
         }
 
@@ -183,7 +238,6 @@ class UserRegistrationService
         // ============================================
         $cuatrimestreActual = min((int) ceil($mesesDesdeIngreso / 4), 11);
         $fechaGraduacionEsperada = $fechaIngreso->copy()->addMonths($mesesLimite);
-        $matricula = substr($userPart, 2); // Quitar "al" → "05-023-0323"
 
         // ============================================
         // 9. RETORNAR DATOS (sin guardar nada en BD)
@@ -210,13 +264,90 @@ class UserRegistrationService
             '_universidad_nombre'      => $universidad->nombre,
             '_universidad_nombre_corto' => $universidad->nombre_corto ?? $universidad->nombre,
             '_carrera_nombre'          => $carreraFinal?->nombre ?? $carreraBase->nombre,
-            '_direccion_nombre'        => $carreraBase->direccionAcademica?->codigo ?? 'Sin dirección',
+            '_direccion_nombre'        => $carreraBase->direccionAcademica?->nombre ?? $carreraBase->direccionAcademica?->codigo ?? 'Sin dirección',
             '_nivel'                   => $nivel,
             '_tipo_plan'               => $tipoPlan,
             '_cuatrimestre_actual'     => $cuatrimestreActual,
             '_fecha_ingreso_formato'   => $fechaIngreso->format('d/m/Y'),
             '_fecha_graduacion_formato' => $fechaGraduacionEsperada->format('d/m/Y'),
         ];
+    }
+
+    // ============================================================
+    // FORMATO DE CORREO DE CADA UNIVERSIDAD
+    // Para agregar otra UT: registrar la universidad (UniversidadesSeeder),
+    // sus carreras y prefijos, y agregar aquí cómo se lee su correo.
+    // ============================================================
+
+    /**
+     * Devuelve ['prefijo' => código de carrera, 'anio' => año de ingreso (int|null), 'matricula' => string]
+     *
+     * @throws \Exception si el correo no tiene el formato de esa universidad
+     */
+    private function leerCorreo(Universidad $universidad, string $userPart): array
+    {
+        switch (strtoupper($universidad->codigo)) {
+
+            // UT de la Costa: al05-023-0323
+            //   al05 = alumno + carrera 05 | 023 = número | 03 fijo + 23 = año 2023
+            case 'UTC':
+                if (!preg_match('/^(al\d{2})-\d{3}-\d{2}(\d{2})$/i', $userPart, $m)) {
+                    throw new \Exception('Formato inválido. Debe ser: al00-000-0000@' . $universidad->dominio);
+                }
+                return [
+                    'prefijo'   => strtolower($m[1]),
+                    'anio'      => 2000 + (int) $m[2],
+                    'matricula' => substr($userPart, 2), // "05-023-0323"
+                ];
+
+            // UT de Nayarit: pa-320046  |  tu-XXXXXX
+            //   letras = carrera (PA = Procesos Alimentarios/Alimentos, TU = Turismo)
+            //   números = matrícula; NO traen el año de ingreso → el estudiante lo elige.
+            case 'UTNAY':
+                if (!preg_match('/^([a-z]{2,5})-(\d{4,8})$/i', $userPart, $m)) {
+                    throw new \Exception('Formato inválido. Debe ser como: pa-000000@' . $universidad->dominio);
+                }
+                return [
+                    'prefijo'   => strtolower($m[1]),
+                    'anio'      => null,
+                    'matricula' => strtolower($userPart), // "pa-320046"
+                ];
+
+            default:
+                throw new \Exception('El registro para la ' . $universidad->nombre . ' todavía no está configurado.');
+        }
+    }
+
+    /**
+     * Años de ingreso que todavía no egresan (entrada el 1 de septiembre).
+     * Ej. en nov-2026: [2026, 2025, 2024, 2023]
+     */
+    public function aniosIngresoValidos(): array
+    {
+        $hoy = now();
+        $ultimo = $hoy->month >= 9 ? $hoy->year : $hoy->year - 1;
+        $anios = [];
+        for ($a = $ultimo; $a >= $ultimo - 4; $a--) {
+            $limite = $a >= 2024 ? 40 : 44;
+            if (Carbon::createFromDate($a, 9, 1)->addMonths($limite)->isFuture()) {
+                $anios[] = $a;
+            }
+        }
+        return $anios;
+    }
+
+    /**
+     * Carreras que el estudiante puede elegir en su universidad: las de entrada
+     * (no las de continuidad Ing/Lic que se asignan solas después del TSU).
+     */
+    public function carrerasSeleccionables(Universidad $universidad)
+    {
+        $continuidad = array_values($this->mapeoCarreras);
+
+        return Carrera::whereHas('direccionAcademica', fn($q) => $q->where('universidad_id', $universidad->id))
+            ->whereNotIn('codigo', $continuidad)
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'codigo']);
     }
 
     // ============================================================

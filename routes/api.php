@@ -32,6 +32,7 @@ use App\Models\User;
 
 // Rutas de autenticación
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:email-send');
+Route::post('/register/detectar', [AuthController::class, 'detectarCorreo'])->middleware('throttle:30,1'); // datos que se muestran mientras escribe el correo
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 
@@ -81,6 +82,7 @@ Route::middleware('auth:sanctum')->group(function () {
             'username' => $user->username,
             'email' => $user->email,
             'matricula' => $user->matricula,
+            'universidad_corto' => \App\Models\Universidad::nombreCortoDe($user->universidad_id),
             'foto' => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
             'genero' => $user->profile->genero ?? null,
             'rol_id' => $user->rol_id,

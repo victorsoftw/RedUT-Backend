@@ -22,6 +22,7 @@ class CoordinatorNewsController extends Controller
             'attachments',
             'reactions'
         ])
+        ->where('universidad_id', Auth::user()->universidadActualId()) // noticias solo de su universidad
         ->withCount('comments')
         ->withCount('reactions')
         ->orderBy('created_at', 'desc');
@@ -74,7 +75,7 @@ class CoordinatorNewsController extends Controller
         try {
             $news = News::create([
                 'created_by'        => $user->id,
-                'universidad_id'    => $user->universidad_id ?? 1,
+                'universidad_id'    => $user->universidadActualId(),
                 'tipo'              => $request->tipo,
                 'titulo'            => $request->titulo,
                 'contenido'         => $request->contenido,

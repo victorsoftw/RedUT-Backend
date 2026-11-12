@@ -363,8 +363,10 @@ class FollowerController extends Controller
     /**
      * Sugerencias de usuarios (SOLO ESTUDIANTES)
      *
-     * filter=carrera → usuarios del MISMO grupo de carrera (TSU + Ing/Lic del mismo prefijo al01-al09)
-     * filter=otras   → usuarios de OTROS grupos de carrera (prefijos distintos al del usuario actual)
+     * filter=todo        → estudiantes de TODAS las universidades
+     * filter=universidad → estudiantes de MI universidad (cualquier carrera)
+     * filter=carrera     → mi universidad y MISMO grupo de carrera (TSU + Ing/Lic)
+     * filter=otras       → (compatibilidad) mi universidad, otras carreras
      */
     public function suggestions(Request $request)
     {
@@ -379,7 +381,8 @@ class FollowerController extends Controller
         }
 
         $limit  = (int) $request->input('limit', 5);
-        $filter = $request->input('filter', 'carrera'); // 'carrera' | 'otras'
+        $filter = $request->input('filter', 'carrera'); // 'todo' | 'universidad' | 'carrera' | 'otras'
+        $miUni  = $currentUser->universidadActualId();
 
         // ─── Mapa completo TSU código → Ing/Lic código ───────────────────────
         // Espejo exacto del UserRegistrationService::$mapeoCarreras
@@ -397,6 +400,7 @@ class FollowerController extends Controller
         // ─── Prefijo de carrera = los 2 primeros dígitos de la matrícula ─────
         // La matrícula se guarda sin "al": "05-023-0323" → "05" (Desarrollo de Software).
         // TSU e Ingeniería/Licenciatura de un mismo programa comparten prefijo.
+        // Solo aplica al formato de la UTC; en otras universidades se agrupa por carrera (abajo).
         $miPrefijo = preg_match('/^(\d{2})-/', (string) $currentUser->matricula, $m) ? $m[1] : null;
 
         // Si no se puede obtener el prefijo, hacer fallback a la lógica antigua
@@ -442,11 +446,19 @@ class FollowerController extends Controller
             ->where('rol_id', 4)
             ->where('estado', 'activo')
             ->whereNotNull('carrera_id')
-            ->with(['carrera', 'profile'])
+            ->with(['carrera', 'profile', 'universidad'])
             ->inRandomOrder()
             ->limit($limit);
 
-        if ($filter === 'otras') {
+        if ($filter !== 'todo') {
+            $query->deUniversidad($miUni);
+        }
+
+        if ($filter === 'todo') {
+            $connectionLabel = null; // se pone por usuario (su universidad)
+        } elseif ($filter === 'universidad') {
+            $connectionLabel = 'Tu universidad';
+        } elseif ($filter === 'otras') {
             if ($miPrefijo) {
                 // Otras carreras: usuarios con prefijo distinto, excluyendo nulos o inválidos
                 $query->where('matricula', 'like', '__-%')
@@ -470,7 +482,9 @@ class FollowerController extends Controller
         // Double-check de seguridad
         $suggestions = $suggestions->filter(fn($u) => $u->rol_id === 4);
 
-        $result = $suggestions->map(function ($user) use ($connectionLabel) {
+        $result = $suggestions->map(function ($user) use ($connectionLabel, $miUni) {
+            $label = $connectionLabel
+                ?? ($user->universidadActualId() === $miUni ? 'Tu universidad' : ($user->universidad->nombre_corto ?? 'Otra universidad'));
             return [
                 'id'          => $user->id,
                 'nombre'      => $user->nombre,
@@ -479,7 +493,8 @@ class FollowerController extends Controller
                 'foto'        => $user->foto ? config('app.url') . '/media/file?path=' . $user->foto : null,
                 'carrera'     => $user->carrera->nombre ?? 'Sin carrera',
                 'genero'      => $user->profile->genero ?? null,
-                'connection'  => $connectionLabel,
+                'connection'  => $label,
+                'universidad' => $user->universidad->nombre_corto ?? null,
                 'show_name'   => $user->profile ? (bool) $user->profile->show_name : true,
             ];
         })->values();

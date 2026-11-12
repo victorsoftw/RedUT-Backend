@@ -25,6 +25,7 @@ class CoordinatorEventController extends Controller
             'reactions'
         ])
         ->whereNotIn('created_by', $blockedIds)
+        ->where('universidad_id', Auth::user()->universidadActualId()) // eventos solo de su universidad
         ->withCount('comments')
         ->withCount('reactions')
         ->orderBy('fecha_inicio', 'desc');
@@ -82,7 +83,7 @@ class CoordinatorEventController extends Controller
         try {
             $event = Event::create([
                 'created_by'        => $user->id,
-                'universidad_id'    => $user->universidad_id ?? 1,
+                'universidad_id'    => $user->universidadActualId(),
                 'titulo'            => $request->titulo,
                 'descripcion'       => $request->descripcion,
                 'lugar'             => $request->lugar,
